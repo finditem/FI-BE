@@ -234,7 +234,10 @@ public class S3Service {
             URL url = new URI(imageUrl).toURL(); // 인코딩된 주소를 URI 객체로 변환 후 URL 객체로 변환
             String decodedKey =
                     URLDecoder.decode(url.getPath(), StandardCharsets.UTF_8); // URI에서 경로 부분을 가져와 URL 디코딩을 통해 실제 키로 변환
-            return decodedKey.substring(1); // 경로 앞에 '/'가 있으므로 이를 제거한 뒤 반환
+            String key = decodedKey.substring(1); // 경로 앞에 '/'가 있으므로 이를 제거
+            // 경로 방식 URL(host/bucket/key)이면 버킷 이름도 제거
+            String bucketPrefix = bucketName + "/";
+            return key.startsWith(bucketPrefix) ? key.substring(bucketPrefix.length()) : key;
         } catch (Exception exception) {
             log.error(exception.getMessage(), exception);
             throw new GeneralException(ErrorStatus._INVALID_URL_FORMAT);
