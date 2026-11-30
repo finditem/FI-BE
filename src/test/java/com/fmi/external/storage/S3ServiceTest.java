@@ -3,6 +3,9 @@ package com.fmi.external.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fmi.global.apiPayload.code.status.ErrorStatus;
 import com.fmi.global.apiPayload.exception.GeneralException;
@@ -18,8 +21,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
@@ -31,6 +43,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
 @Testcontainers
@@ -332,6 +345,66 @@ class S3ServiceTest {
                         .extracting(exception -> ((GeneralException) exception).getCode())
                         .isEqualTo(ErrorStatus._IO_EXCEPTION_DELETE_FILE);
             }
+        }
+    }
+
+    @Nested
+    @SpringJUnitConfig(S3ServiceBeanConfig.class)
+    @DisplayName("스프링 빈으로 삭제할 때")
+    class DescribeDeleteAsSpringBean {
+
+        @Autowired
+        private S3Service beanS3Service;
+
+        @Autowired
+        private S3Client beanS3Client;
+
+        @Test
+        @DisplayName("트랜잭션 밖에서 S3 삭제가 실패하면 FILE500-DELETE_IO를 던진다")
+        void itThrowsWhenS3DeleteFailsWithoutTransaction() {
+            // given
+            when(beanS3Client.deleteObjects(any(DeleteObjectsRequest.class))).thenThrow(new RuntimeException("S3 장애"));
+            String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/photo.png";
+
+            // when & then
+            assertThatThrownBy(() -> beanS3Service.delete(List.of(url)))
+                    .isInstanceOf(GeneralException.class)
+                    .extracting(exception -> ((GeneralException) exception).getCode())
+                    .isEqualTo(ErrorStatus._IO_EXCEPTION_DELETE_FILE);
+        }
+    }
+
+    @Configuration
+    @EnableTransactionManagement
+    static class S3ServiceBeanConfig {
+
+        @Bean
+        S3Client s3Client() {
+            return mock(S3Client.class);
+        }
+
+        @Bean
+        S3Service s3Service(S3Client s3Client) {
+            return new S3Service(s3Client);
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManager() {
+            return new AbstractPlatformTransactionManager() {
+                @Override
+                protected Object doGetTransaction() {
+                    return new Object();
+                }
+
+                @Override
+                protected void doBegin(Object transaction, TransactionDefinition definition) {}
+
+                @Override
+                protected void doCommit(DefaultTransactionStatus status) {}
+
+                @Override
+                protected void doRollback(DefaultTransactionStatus status) {}
+            };
         }
     }
 }
