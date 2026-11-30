@@ -12,14 +12,12 @@ import com.fmi.domain.post.post.web.dto.request.*;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
-import com.fmi.external.storage.S3Service;
 import com.fmi.global.apiPayload.exception.GeneralException;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,9 +27,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @DisplayName("PostStatisticsService")
 class PostStatisticsServiceTest extends IntegrationTestSupport {
-    @Autowired
-    S3Service s3;
-
     @Autowired
     PostStatisticsService service;
 
@@ -55,7 +50,6 @@ class PostStatisticsServiceTest extends IntegrationTestSupport {
 
     @BeforeEach
     void setUp() throws Exception {
-        Mockito.reset(s3);
         jdbc.execute("DROP TABLE IF EXISTS user_statistics");
         jdbc.execute("DROP TABLE IF EXISTS post_statistics");
         try (var c = jdbc.getDataSource().getConnection()) {

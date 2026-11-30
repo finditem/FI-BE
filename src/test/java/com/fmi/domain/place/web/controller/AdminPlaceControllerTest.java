@@ -1,17 +1,13 @@
 package com.fmi.domain.place.web.controller;
 
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fmi.external.storage.S3Service;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,9 +23,6 @@ class AdminPlaceControllerTest extends IntegrationTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @Autowired
-    private S3Service s3Service;
 
     @Nested
     @DisplayName("관리자 장소 목록에 접근할 때")
@@ -100,16 +93,14 @@ class AdminPlaceControllerTest extends IntegrationTestSupport {
                         MediaType.APPLICATION_JSON_VALUE,
                         requestJson.getBytes(StandardCharsets.UTF_8));
                 MockMultipartFile thumbnail =
-                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, new byte[] {1});
-                when(s3Service.uploadWithThumbnail(anyList()))
-                        .thenReturn(List.of(new UploadedImage("original-url", "thumbnail-url")));
+                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, PNG_IMAGE);
 
                 // when & then
                 mockMvc.perform(multipart("/admin/places").file(request).file(thumbnail))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value("COMMON200"))
                         .andExpect(jsonPath("$.result.name").value("성수 카페"))
-                        .andExpect(jsonPath("$.result.thumbnailUrl").value("thumbnail-url"))
+                        .andExpect(jsonPath("$.result.thumbnailUrl").value(containsString("/test-bucket/thumb_")))
                         .andExpect(jsonPath("$.result.weeklySchedules.length()").value(7));
             }
 
@@ -144,7 +135,7 @@ class AdminPlaceControllerTest extends IntegrationTestSupport {
                         MediaType.APPLICATION_JSON_VALUE,
                         requestJson.getBytes(StandardCharsets.UTF_8));
                 MockMultipartFile thumbnail =
-                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, new byte[] {1});
+                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, PNG_IMAGE);
 
                 // when & then
                 mockMvc.perform(multipart("/admin/places").file(request).file(thumbnail))
@@ -166,7 +157,7 @@ class AdminPlaceControllerTest extends IntegrationTestSupport {
                         MediaType.APPLICATION_JSON_VALUE,
                         "{}".getBytes(StandardCharsets.UTF_8));
                 MockMultipartFile thumbnail =
-                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, new byte[] {1});
+                        new MockMultipartFile("thumbnail", "thumbnail.png", MediaType.IMAGE_PNG_VALUE, PNG_IMAGE);
 
                 // when & then
                 mockMvc.perform(multipart("/admin/places").file(request).file(thumbnail))

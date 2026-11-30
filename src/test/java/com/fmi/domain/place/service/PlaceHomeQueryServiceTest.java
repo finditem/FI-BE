@@ -1,9 +1,6 @@
 package com.fmi.domain.place.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 
 import com.fmi.domain.place.data.PlaceDailySchedule;
 import com.fmi.domain.place.data.PlaceFavorite;
@@ -19,8 +16,6 @@ import com.fmi.domain.place.repository.PlaceRepository;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
-import com.fmi.external.storage.S3Service;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -56,17 +51,11 @@ class PlaceHomeQueryServiceTest extends IntegrationTestSupport {
     @Autowired
     private UserRepository userRepository;
 
-    @Autowired
-    private S3Service s3Service;
-
     @BeforeEach
     void setUp() {
         placeFavoriteRepository.deleteAll();
         placeBusinessHourRepository.deleteAll();
         placeRepository.deleteAll();
-        reset(s3Service);
-        when(s3Service.uploadWithThumbnail(anyList()))
-                .thenReturn(List.of(new UploadedImage("original-url", "thumbnail-url")));
     }
 
     @Nested
@@ -101,7 +90,7 @@ class PlaceHomeQueryServiceTest extends IntegrationTestSupport {
                                     null,
                                     null,
                                     schedules),
-                            new MockMultipartFile("thumbnail", "cafe-" + index + ".png", "image/png", new byte[] {1}));
+                            new MockMultipartFile("thumbnail", "cafe-" + index + ".png", "image/png", PNG_IMAGE));
                 }
                 Long expiredPopupId = placeService.create(
                         new PlaceUpsertCommand(
@@ -115,7 +104,7 @@ class PlaceHomeQueryServiceTest extends IntegrationTestSupport {
                                 LocalDate.of(2026, 9, 1),
                                 LocalDate.of(2026, 9, 9),
                                 schedules),
-                        new MockMultipartFile("thumbnail", "expired.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "expired.png", "image/png", PNG_IMAGE));
 
                 // when
                 List<PlaceSummary> result = placeHomeQueryService.getHomePlaces(null, null);
@@ -165,7 +154,7 @@ class PlaceHomeQueryServiceTest extends IntegrationTestSupport {
                                 today,
                                 today,
                                 schedules),
-                        new MockMultipartFile("thumbnail", "popup.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "popup.png", "image/png", PNG_IMAGE));
             }
 
             // when
@@ -195,7 +184,7 @@ class PlaceHomeQueryServiceTest extends IntegrationTestSupport {
                 Long placeId = placeService.create(
                         new PlaceUpsertCommand(
                                 "저장한 카페", "서울 성동구", 37.54, 127.05, "성수역", 100, PlaceType.CAFE, null, null, schedules),
-                        new MockMultipartFile("thumbnail", "favorite.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "favorite.png", "image/png", PNG_IMAGE));
                 User user = userRepository.save(User.builder()
                         .profile_img("")
                         .nickname("장소사용자")

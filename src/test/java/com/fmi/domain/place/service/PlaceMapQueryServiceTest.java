@@ -1,9 +1,6 @@
 package com.fmi.domain.place.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 
 import com.fmi.domain.place.data.PlaceDailySchedule;
 import com.fmi.domain.place.data.PlaceMapSearchResult;
@@ -14,8 +11,6 @@ import com.fmi.domain.place.data.enums.PlaceType;
 import com.fmi.domain.place.repository.PlaceBusinessHourRepository;
 import com.fmi.domain.place.repository.PlaceFavoriteRepository;
 import com.fmi.domain.place.repository.PlaceRepository;
-import com.fmi.external.storage.S3Service;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -50,17 +45,11 @@ class PlaceMapQueryServiceTest extends IntegrationTestSupport {
     @Autowired
     private PlaceFavoriteRepository placeFavoriteRepository;
 
-    @Autowired
-    private S3Service s3Service;
-
     @BeforeEach
     void setUp() {
         placeFavoriteRepository.deleteAll();
         placeBusinessHourRepository.deleteAll();
         placeRepository.deleteAll();
-        reset(s3Service);
-        when(s3Service.uploadWithThumbnail(anyList()))
-                .thenReturn(List.of(new UploadedImage("original-url", "thumbnail-url")));
     }
 
     @Nested
@@ -95,7 +84,7 @@ class PlaceMapQueryServiceTest extends IntegrationTestSupport {
                                     null,
                                     null,
                                     schedules),
-                            new MockMultipartFile("thumbnail", "map-" + index + ".png", "image/png", new byte[] {1}));
+                            new MockMultipartFile("thumbnail", "map-" + index + ".png", "image/png", PNG_IMAGE));
                 }
                 placeService.create(
                         new PlaceUpsertCommand(
@@ -109,7 +98,7 @@ class PlaceMapQueryServiceTest extends IntegrationTestSupport {
                                 null,
                                 null,
                                 schedules),
-                        new MockMultipartFile("thumbnail", "outside.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "outside.png", "image/png", PNG_IMAGE));
 
                 // when
                 PlaceMapSearchResult result =

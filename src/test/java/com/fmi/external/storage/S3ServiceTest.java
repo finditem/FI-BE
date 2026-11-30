@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.fmi.global.apiPayload.code.status.ErrorStatus;
 import com.fmi.global.apiPayload.exception.GeneralException;
 import com.fmi.global.dto.UploadedImage;
+import com.fmi.support.IntegrationTestSupport;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -35,9 +36,6 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseBytes;
@@ -46,18 +44,13 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
-@Testcontainers
 @DisplayName("S3Service")
 class S3ServiceTest {
 
     private static final String BUCKET = "test-bucket";
     private static final String GPS_TEXT = "GPS 37.5665N 126.9780E";
 
-    @Container
-    private static final GenericContainer<?> S3_MOCK = new GenericContainer<>("adobe/s3mock:3.12.0")
-            .withEnv("initialBuckets", BUCKET)
-            .withExposedPorts(9090)
-            .waitingFor(Wait.forLogMessage(".*Started S3MockApplication.*", 1));
+    private static final GenericContainer<?> S3_CONTAINER = IntegrationTestSupport.S3_CONTAINER;
 
     private S3Client s3Client;
     private S3Service s3Service;
@@ -67,7 +60,8 @@ class S3ServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         s3Client = S3Client.builder()
-                .endpointOverride(URI.create("http://" + S3_MOCK.getHost() + ":" + S3_MOCK.getMappedPort(9090)))
+                .endpointOverride(
+                        URI.create("http://" + S3_CONTAINER.getHost() + ":" + S3_CONTAINER.getMappedPort(9090)))
                 .region(Region.AP_NORTHEAST_2)
                 .credentialsProvider(
                         StaticCredentialsProvider.create(AwsBasicCredentials.create("test-key", "test-secret")))

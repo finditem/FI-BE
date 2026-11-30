@@ -1,7 +1,6 @@
 package com.fmi.domain.place.service;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,9 +14,7 @@ import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.LanguageCode;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
-import com.fmi.external.storage.S3Service;
 import com.fmi.global.apiPayload.exception.GeneralException;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.*;
 import java.util.*;
@@ -34,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import software.amazon.awssdk.services.s3.S3Client;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DisplayName("PlaceTranslationService")
@@ -66,7 +64,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
     UserRepository users;
 
     @Autowired
-    S3Service s3;
+    S3Client s3Client;
 
     @Autowired
     ObjectMapper mapper;
@@ -85,10 +83,6 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
         translations.deleteAll();
         favorites.deleteAll();
         places.deleteAll();
-        reset(s3);
-        when(s3.uploadWithThumbnail(anyList()))
-                .thenReturn(
-                        List.of(new UploadedImage("https://storage.test/original", "https://storage.test/thumbnail")));
     }
 
     @AfterEach
@@ -112,8 +106,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             PlaceUpsertCommand command = new PlaceUpsertCommand(
                     "카페",
                     "한국어 주소",
@@ -191,8 +184,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             Long id = placeService.create(
                     new PlaceUpsertCommand(
                             "카페",
@@ -260,8 +252,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             PlaceUpsertCommand valid = new PlaceUpsertCommand(
                     "카페",
                     "주소",
@@ -277,7 +268,9 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                     "a".repeat(510),
                     "s".repeat(200));
             Long id = placeService.create(valid, thumbnail);
-            clearInvocations(s3);
+            long objectCountBefore =
+                    s3Client.listObjectsV2Paginator(request -> request.bucket("test-bucket")).contents().stream()
+                            .count();
             // when & then
             for (int field = 0; field < 3; field++) {
                 PlaceUpsertCommand invalid = new PlaceUpsertCommand(
@@ -299,7 +292,10 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                 assertThatThrownBy(() -> placeService.update(id, invalid, thumbnail))
                         .isInstanceOf(GeneralException.class);
             }
-            verifyNoInteractions(s3);
+            long objectCountAfter =
+                    s3Client.listObjectsV2Paginator(request -> request.bucket("test-bucket")).contents().stream()
+                            .count();
+            assertThat(objectCountAfter).isEqualTo(objectCountBefore);
             assertThat(places.count()).isEqualTo(1);
             assertThat(placeService.getManagementDetail(id).nameEn()).hasSize(100);
             assertThat(placeService.getManagementDetail(id).addressEn()).hasSize(510);
@@ -317,8 +313,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             TransactionTemplate transaction = new TransactionTemplate(transactionManager);
             // when
             assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
@@ -359,8 +354,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             Long id = placeService.create(
                     new PlaceUpsertCommand(
                             "카페",
@@ -439,8 +433,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
                             List.of(new PlaceTimeRange(
                                     PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))))
                     .toList();
-            MockMultipartFile thumbnail =
-                    new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1});
+            MockMultipartFile thumbnail = new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE);
             Long id = placeService.create(
                     new PlaceUpsertCommand(
                             "카페", "주소", 37.5421, 127.0549, "성수역", 100, PlaceType.CAFE, null, null, schedules),
