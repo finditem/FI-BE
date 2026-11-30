@@ -1,5 +1,6 @@
 package com.fmi.domain.chat.message.service;
 
+import com.fmi.domain.chat.room.data.ChatRoom;
 import com.fmi.domain.chat.room.repository.ChatRoomRepository;
 import com.fmi.domain.notification.data.Notification;
 import com.fmi.domain.notification.data.NotificationSettings;
@@ -8,7 +9,6 @@ import com.fmi.domain.notification.data.enums.ReferenceType;
 import com.fmi.domain.notification.repository.NotificationRepository;
 import com.fmi.domain.notification.repository.NotificationSettingsRepository;
 import com.fmi.domain.notification.service.NotificationDeliveryService;
-import com.fmi.domain.notification.service.NotificationService;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.repository.UserRepository;
 import java.util.List;
@@ -25,7 +25,6 @@ public class ChatNotificationService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationSettingsRepository notificationSettingsRepository;
-    private final NotificationService notificationService;
     private final ChatRoomRepository chatRoomRepository;
     private final UserRepository userRepository;
 
@@ -56,14 +55,23 @@ public class ChatNotificationService {
     }
 
     public void markAsReadOnEnter(Long roomId, Long userId) {
-        chatRoomRepository.findById(roomId).ifPresent(chatRoom -> {
-            Long postId = chatRoom.isSourcePostDeleted() || chatRoom.getPost() == null
-                    ? chatRoom.getSourcePostId()
-                    : chatRoom.getPost().getId();
-            userRepository
-                    .findById(userId)
-                    .ifPresent(user -> notificationService.markNotificationsAsReadByReference(
-                            user, postId, List.of(NotificationType.CHAT, NotificationType.CHAT_REMINDER)));
-        });
+        chatRoomRepository.findById(roomId).ifPresent(chatRoom -> userRepository
+                .findById(userId)
+                .ifPresent(user -> markRoomNotificationsAsRead(user, chatRoom)));
+    }
+
+    /**
+     * 채팅방의 CHAT/CHAT_REMINDER 알림을 읽음 처리합니다.
+     * roomId가 없는 기존 알림은 같은 게시글의 알림으로 함께 처리합니다.
+     */
+    public void markRoomNotificationsAsRead(User user, ChatRoom chatRoom) {
+        Long postId = chatRoom.isSourcePostDeleted() || chatRoom.getPost() == null
+                ? chatRoom.getSourcePostId()
+                : chatRoom.getPost().getId();
+        List<Notification> notifications = notificationRepository.findUnreadChatNotificationsInRoom(
+                user, chatRoom.getId(), postId, List.of(NotificationType.CHAT, NotificationType.CHAT_REMINDER));
+        for (Notification n : notifications) {
+            n.markAsRead();
+        }
     }
 }
