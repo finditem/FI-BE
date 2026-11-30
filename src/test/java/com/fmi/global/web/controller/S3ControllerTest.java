@@ -73,7 +73,7 @@ class S3ControllerTest extends IntegrationTestSupport {
             void itAllowsUpload() throws Exception {
                 // given
                 MockMultipartFile image =
-                        new MockMultipartFile("image", "test-image.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[] {1});
+                        new MockMultipartFile("image", "test-image.png", MediaType.IMAGE_PNG_VALUE, PNG_IMAGE);
 
                 // when & then
                 mockMvc.perform(multipart("/s3/upload").file(image)).andExpect(status().isOk());
