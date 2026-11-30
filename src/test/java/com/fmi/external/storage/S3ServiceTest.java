@@ -1,6 +1,7 @@
 package com.fmi.external.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fmi.global.apiPayload.code.status.ErrorStatus;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
@@ -198,6 +201,137 @@ class S3ServiceTest {
             assertThat(s3Client.headObject(request -> request.bucket(BUCKET).key(thumbnailKey))
                             .contentType())
                     .isEqualTo("image/jpeg");
+        }
+    }
+
+    @Nested
+    @DisplayName("이미지를 삭제할 때")
+    class DescribeDelete {
+
+        @Nested
+        @DisplayName("트랜잭션 안에서 호출하고")
+        class ContextInTransaction {
+
+            @Test
+            @DisplayName("커밋되면 커밋 전에는 남겨 두고 커밋 뒤에 삭제한다")
+            void itDeletesAfterCommit() {
+                // given
+                MockMultipartFile file = new MockMultipartFile("image", "photo.png", "image/png", plainPng);
+                String uploadedUrl = s3Service.upload(List.of(file)).get(0);
+                String key = uploadedUrl.substring(uploadedUrl.indexOf("/" + BUCKET + "/") + BUCKET.length() + 2);
+                String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/" + key;
+                TransactionSynchronizationManager.initSynchronization();
+
+                try {
+                    // when
+                    s3Service.delete(List.of(url));
+
+                    // then
+                    assertThat(s3Client.listObjectsV2(
+                                            request -> request.bucket(BUCKET).prefix(key))
+                                    .contents())
+                            .hasSize(1);
+                    TransactionSynchronizationManager.getSynchronizations()
+                            .forEach(TransactionSynchronization::afterCommit);
+                    assertThat(s3Client.listObjectsV2(
+                                            request -> request.bucket(BUCKET).prefix(key))
+                                    .contents())
+                            .isEmpty();
+                } finally {
+                    TransactionSynchronizationManager.clearSynchronization();
+                }
+            }
+
+            @Test
+            @DisplayName("롤백되면 삭제하지 않는다")
+            void itKeepsObjectOnRollback() {
+                // given
+                MockMultipartFile file = new MockMultipartFile("image", "photo.png", "image/png", plainPng);
+                String uploadedUrl = s3Service.upload(List.of(file)).get(0);
+                String key = uploadedUrl.substring(uploadedUrl.indexOf("/" + BUCKET + "/") + BUCKET.length() + 2);
+                String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/" + key;
+                TransactionSynchronizationManager.initSynchronization();
+
+                try {
+                    // when
+                    s3Service.delete(List.of(url));
+                    TransactionSynchronizationManager.getSynchronizations()
+                            .forEach(synchronization ->
+                                    synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+                    // then
+                    assertThat(s3Client.listObjectsV2(
+                                            request -> request.bucket(BUCKET).prefix(key))
+                                    .contents())
+                            .hasSize(1);
+                } finally {
+                    TransactionSynchronizationManager.clearSynchronization();
+                }
+            }
+
+            @Test
+            @DisplayName("커밋 뒤 S3 삭제가 실패해도 예외를 전파하지 않는다")
+            void itDoesNotPropagateFailureAfterCommit() {
+                // given
+                MockMultipartFile file = new MockMultipartFile("image", "photo.png", "image/png", plainPng);
+                String uploadedUrl = s3Service.upload(List.of(file)).get(0);
+                String key = uploadedUrl.substring(uploadedUrl.indexOf("/" + BUCKET + "/") + BUCKET.length() + 2);
+                String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/" + key;
+                ReflectionTestUtils.setField(s3Service, "bucketName", "missing-bucket");
+                TransactionSynchronizationManager.initSynchronization();
+
+                try {
+                    s3Service.delete(List.of(url));
+
+                    // when & then
+                    assertThatCode(() -> TransactionSynchronizationManager.getSynchronizations()
+                                    .forEach(TransactionSynchronization::afterCommit))
+                            .doesNotThrowAnyException();
+                } finally {
+                    TransactionSynchronizationManager.clearSynchronization();
+                }
+            }
+        }
+
+        @Nested
+        @DisplayName("트랜잭션 밖에서 호출하면")
+        class ContextWithoutTransaction {
+
+            @Test
+            @DisplayName("바로 삭제한다")
+            void itDeletesImmediately() {
+                // given
+                MockMultipartFile file = new MockMultipartFile("image", "photo.png", "image/png", plainPng);
+                String uploadedUrl = s3Service.upload(List.of(file)).get(0);
+                String key = uploadedUrl.substring(uploadedUrl.indexOf("/" + BUCKET + "/") + BUCKET.length() + 2);
+                String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/" + key;
+
+                // when
+                s3Service.delete(List.of(url));
+
+                // then
+                assertThat(s3Client.listObjectsV2(
+                                        request -> request.bucket(BUCKET).prefix(key))
+                                .contents())
+                        .isEmpty();
+            }
+
+            @Test
+            @DisplayName("S3 삭제가 실패하면 FILE500-DELETE_IO를 던진다")
+            void itThrowsWhenS3DeleteFails() {
+                // given
+                MockMultipartFile file = new MockMultipartFile("image", "photo.png", "image/png", plainPng);
+                String uploadedUrl = s3Service.upload(List.of(file)).get(0);
+                String key = uploadedUrl.substring(uploadedUrl.indexOf("/" + BUCKET + "/") + BUCKET.length() + 2);
+                String url = "https://" + BUCKET + ".s3.ap-northeast-2.amazonaws.com/" + key;
+                ReflectionTestUtils.setField(s3Service, "bucketName", "missing-bucket");
+
+                // when & then
+                assertThatThrownBy(() -> s3Service.delete(List.of(url)))
+                        .isInstanceOf(GeneralException.class)
+                        .extracting(exception -> ((GeneralException) exception).getCode())
+                        .isEqualTo(ErrorStatus._IO_EXCEPTION_DELETE_FILE);
+            }
         }
     }
 }
