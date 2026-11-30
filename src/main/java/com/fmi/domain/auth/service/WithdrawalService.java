@@ -68,11 +68,7 @@ public class WithdrawalService {
             log.warn("유효하지 않은 프로필 이미지 URL, S3 삭제 생략: {}", user.getProfile_img());
             return;
         }
-        try {
-            s3Service.delete(List.of(user.getProfile_img()));
-        } catch (Exception e) {
-            log.warn("프로필 이미지 삭제 실패: {}", e.getMessage());
-        }
+        s3Service.delete(List.of(user.getProfile_img()));
     }
 
     private void validateOtherReason(AccountDeleteRequest request) {

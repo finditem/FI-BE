@@ -12,12 +12,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-@Slf4j
 @Service
 @Transactional
 @RequiredArgsConstructor
@@ -98,12 +96,7 @@ public class PostImageService {
     public void deleteAllImageByPost(Post post) {
         List<PostImage> postImageList = postImageRepository.findByPost(post);
 
-        List<String> urlList = collectAllUrls(postImageList);
-        try {
-            s3Service.delete(urlList);
-        } catch (Exception e) {
-            log.warn("S3 delete failed. postId={}, urls={}", post.getId(), urlList, e);
-        }
+        s3Service.delete(collectAllUrls(postImageList));
 
         postImageRepository.deleteAllByPostId(post.getId());
     }

@@ -65,13 +65,7 @@ public class PostCleanupScheduler {
         allImageUrls.addAll(imageUrlList);
         allImageUrls.addAll(commentImageUrls);
 
-        try {
-            if (!allImageUrls.isEmpty()) {
-                s3Service.delete(allImageUrls);
-            }
-        } catch (Exception e) {
-            log.error("S3 삭제 실패 - 일부 이미지 누락 가능, count={}", allImageUrls.size(), e);
-        }
+        s3Service.delete(allImageUrls);
 
         commentImageRepository.deleteAllByPostIds(postIdList);
         commentLikeRepository.deleteAllByPostIds(postIdList);
