@@ -304,6 +304,25 @@ class S3ServiceTest {
                     TransactionSynchronizationManager.clearSynchronization();
                 }
             }
+
+            @Test
+            @DisplayName("URL 형식이 잘못되어도 예외를 전파하지 않는다")
+            void itDoesNotPropagateInvalidUrlError() {
+                // given
+                TransactionSynchronizationManager.initSynchronization();
+
+                try {
+                    // when & then
+                    assertThatCode(() -> {
+                                s3Service.delete(List.of("invalid url"));
+                                TransactionSynchronizationManager.getSynchronizations()
+                                        .forEach(TransactionSynchronization::afterCommit);
+                            })
+                            .doesNotThrowAnyException();
+                } finally {
+                    TransactionSynchronizationManager.clearSynchronization();
+                }
+            }
         }
 
         @Nested
@@ -345,12 +364,22 @@ class S3ServiceTest {
                         .extracting(exception -> ((GeneralException) exception).getCode())
                         .isEqualTo(ErrorStatus._IO_EXCEPTION_DELETE_FILE);
             }
+
+            @Test
+            @DisplayName("URL 형식이 잘못되면 FILE400-URL_INVALID를 던진다")
+            void itThrowsWhenUrlIsInvalid() {
+                // when & then
+                assertThatThrownBy(() -> s3Service.delete(List.of("invalid url")))
+                        .isInstanceOf(GeneralException.class)
+                        .extracting(exception -> ((GeneralException) exception).getCode())
+                        .isEqualTo(ErrorStatus._INVALID_URL_FORMAT);
+            }
         }
     }
 
     @Nested
     @SpringJUnitConfig(S3ServiceBeanConfig.class)
-    @DisplayName("스프링 빈으로 삭제할 때")
+    @DisplayName("스프링이 관리하는 S3Service로 삭제할 때")
     class DescribeDeleteAsSpringBean {
 
         @Autowired

@@ -95,11 +95,7 @@ public class UserService {
                 && user.getProfile_img() != null
                 && !user.getProfile_img().isEmpty()) {
             if (s3Service.isValidS3Url(user.getProfile_img())) {
-                try {
-                    s3Service.delete(List.of(user.getProfile_img()));
-                } catch (Exception e) {
-                    log.warn("기존 프로필 이미지 삭제 실패: {}", e.getMessage());
-                }
+                s3Service.delete(List.of(user.getProfile_img()));
             } else {
                 log.warn("유효하지 않은 프로필 이미지 URL, S3 삭제 생략: {}", user.getProfile_img());
             }

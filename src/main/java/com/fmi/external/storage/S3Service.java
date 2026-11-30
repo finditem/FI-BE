@@ -179,27 +179,25 @@ public class S3Service {
             return;
         }
 
-        List<String> keys = imageUrls.stream().map(this::getKeyFromImageUrls).toList();
-
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    deleteAfterCommit(keys);
+                    deleteAfterCommit(imageUrls);
                 }
             });
             return;
         }
 
-        deleteObjects(keys);
+        deleteObjects(imageUrls.stream().map(this::getKeyFromImageUrls).toList());
     }
 
-    // 이미 커밋된 요청은 실패시키지 않고, 삭제하지 못한 파일은 로그로 남긴다.
-    private void deleteAfterCommit(List<String> keys) {
+    // 이미 커밋된 요청은 실패시키지 않고, 삭제하지 못한 파일은 로그로 남긴다. URL 형식 오류도 같다.
+    private void deleteAfterCommit(List<String> imageUrls) {
         try {
-            deleteObjects(keys);
+            deleteObjects(imageUrls.stream().map(this::getKeyFromImageUrls).toList());
         } catch (Exception exception) {
-            log.warn("커밋 뒤 S3 이미지 삭제에 실패했습니다. keys={}", keys, exception);
+            log.warn("커밋 뒤 S3 이미지 삭제에 실패했습니다. urls={}", imageUrls, exception);
         }
     }
 
