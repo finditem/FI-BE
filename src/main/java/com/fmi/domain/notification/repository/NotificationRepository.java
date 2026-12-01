@@ -45,8 +45,20 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByUserAndReferenceIdAndRoomIdAndType(
             User receiver, Long referenceId, Long roomId, NotificationType notificationType);
 
-    // 채팅 알림 읽음 처리용 (CHAT + CHAT_REMINDER)
+    // referenceId 기준 알림 읽음 처리용 (게시글, 문의, 공지 상세 조회)
     List<Notification> findAllByUserAndReferenceIdAndTypeIn(User user, Long referenceId, List<NotificationType> types);
+
+    // 채팅방의 안 읽은 채팅 알림 조회 (roomId가 없는 기존 알림은 게시글 기준)
+    @Query("""
+            SELECT n FROM Notification n
+            WHERE n.user = :user AND n.type IN :types AND n.isRead = false
+              AND (n.roomId = :roomId OR (n.roomId IS NULL AND n.referenceId = :postId))
+            """)
+    List<Notification> findUnreadChatNotificationsInRoom(
+            @Param("user") User user,
+            @Param("roomId") Long roomId,
+            @Param("postId") Long postId,
+            @Param("types") List<NotificationType> types);
 
     // 커서 기반 조회 - 전체
     @Query("""

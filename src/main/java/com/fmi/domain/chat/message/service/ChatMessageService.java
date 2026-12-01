@@ -198,6 +198,8 @@ public class ChatMessageService {
                 .findById(roomId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._CHATROOM_NOT_FOUND));
 
+        chatNotificationService.markRoomNotificationsAsRead(chatRoomParticipant.getUser(), chatRoom);
+
         User recipient = chatRoom.getOtherParticipant(userId);
 
         ReadReceiptResponse receiptDTO = ReadReceiptResponse.builder()
