@@ -36,7 +36,7 @@ measure() {
 
 warmup() {
   echo "== 워밍업 =="
-  k6 run --quiet --no-thresholds -e RATE=1 -e DURATION=2m "$target.js"
+  k6 run --quiet --no-thresholds -e RATE=1 -e DURATION=1m "$target.js"
 }
 
 case "$mode" in
@@ -46,7 +46,7 @@ case "$mode" in
   compare)
     warmup
     for i in 1 2 3; do
-      measure "run-$i" RATE=5 DURATION=5m || echo "run-$i: SLO 위반"
+      measure "run-$i" RATE=5 DURATION=3m || echo "run-$i: SLO 위반"
     done
     ;;
   limit)

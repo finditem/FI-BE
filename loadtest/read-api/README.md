@@ -58,14 +58,18 @@ export BASE_URL='<terraform output loadtest_url 값>' SIZE=S IMAGE_TAG='<커밋 
 | mode | 부하 | 용도 |
 | --- | --- | --- |
 | `smoke` | 1 VU, 1분 | 스크립트와 데이터 확인 |
-| `compare` | 워밍업 2분, 5 RPS로 5분씩 3회 | 규모별 비교와 개선 전후 비교. 3회의 중앙값을 씁니다. |
-| `limit` | 워밍업 2분, 1, 2, 5, 10, 20, 40 RPS로 3분씩 | SLO를 처음 넘는 RPS. 넘으면 중단합니다. |
+| `compare` | 워밍업 1분, 5 RPS로 3분씩 3회 | 규모별 비교와 개선 전후 비교. 3회의 중앙값을 씁니다. |
+| `limit` | 워밍업 1분, 1, 2, 5, 10, 20, 40 RPS로 3분씩 | SLO를 처음 넘는 RPS. 넘으면 중단합니다. |
 
-| 대상 | 조건 | 지정 방법 |
-| --- | --- | --- |
-| `place-map` | 규모 S, M, L과 level 4, 6, 8, `CAFE`, `POPUP`의 `compare`. `limit`은 M, level 6 | `LEVEL=8 TYPE=POPUP ./run.sh place-map compare` |
-| `post-list` | 정렬별 비로그인 첫 페이지 | `SORT=MOST_VIEWED ./run.sh post-list compare` |
-| `post-list` | 로그인 1회 | `LOGIN=1 VU_PASSWORD='<값>' ./run.sh post-list compare` |
+| 대상 | mode | 조건 | 지정 방법 |
+| --- | --- | --- | --- |
+| `place-map` | `compare` | 규모 S, M, L의 `CAFE`, `POPUP`, level 6 | `TYPE=POPUP ./run.sh place-map compare` |
+| `place-map` | `limit` | M, `CAFE`, level 6 | `./run.sh place-map limit` |
+| `post-list` | `compare` | M, 정렬 3종의 비로그인 첫 페이지 | `SORT=MOST_VIEWED ./run.sh post-list compare` |
+| `post-list` | `limit` | M, `LATEST` | `./run.sh post-list limit` |
+| `post-list` | `smoke` | 로그인 동작 확인 | `LOGIN=1 VU_PASSWORD='<값>' ./run.sh post-list smoke` |
+
+장소 지도의 level 6 결과로 후보 수의 영향을 판단하기 어려우면 `LEVEL=4`, `LEVEL=8`을 추가합니다.
 
 장소 지도를 개선하기 전과 후에 `./snapshot.sh`의 출력을 저장해 `diff`로 비교합니다. 같은 seed 데이터에서 실행합니다.
 
