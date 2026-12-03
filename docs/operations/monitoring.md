@@ -25,6 +25,17 @@ Swagger와 Actuator의 운영 접속 절차는 팀 Confluence 운영 문서에�
 
 Actuator health에는 애플리케이션이 동작하는 데 필요한 DB, Redis와 디스크만 포함합니다. 메일 같은 외부 서비스는 health에서 제외하고 [알림 기준](#알림-기준)에 따라 실제 호출 결과로 판단합니다.
 
+## 애플리케이션 지표
+
+Actuator 기본 지표 외에 [StompMetricsConfig](../../src/main/java/com/fmi/global/config/StompMetricsConfig.java)가 STOMP 지표를 등록합니다. 원인 지표이므로 알림 없이 대시보드에서 확인합니다.
+
+| 지표 | 의미 |
+| --- | --- |
+| `executor_active_threads{name="stomp.inbound"}` | 클라이언트가 보낸 STOMP 메시지를 처리 중인 스레드 수 |
+| `executor_queued_tasks{name="stomp.inbound"}` | 처리를 기다리는 STOMP 메시지 수. 계속 증가하면 메시지 처리가 지연됩니다. |
+| `executor_*{name="stomp.outbound"}` | 클라이언트로 보내는 메시지의 처리 스레드. 의미는 inbound와 같습니다. |
+| `stomp_connected_users` | 해당 서버에 연결된 STOMP 사용자 수 |
+
 ## 알림 기준
 
 - 알림은 사용자가 겪는 증상으로 설정합니다. 업무 API 실패, 응답 지연과 기능 실패가 해당합니다.
