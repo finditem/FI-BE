@@ -9,17 +9,17 @@ const RATE = Number(__ENV.RATE || 5);
 const LOGIN = __ENV.LOGIN === '1';
 const VU_ACCOUNTS = 20;
 
-function scenario() {
+export function scenario(rate = RATE) {
   if (__ENV.SMOKE === '1') {
     return { executor: 'constant-vus', vus: 1, duration: __ENV.DURATION || '1m' };
   }
   return {
     executor: 'constant-arrival-rate',
-    rate: RATE,
+    rate,
     timeUnit: '1s',
     duration: __ENV.DURATION || '5m',
-    preAllocatedVUs: Math.max(20, RATE * 2),
-    maxVUs: Math.max(100, RATE * 10),
+    preAllocatedVUs: Math.max(20, rate * 2),
+    maxVUs: Math.max(100, rate * 10),
   };
 }
 
@@ -30,6 +30,7 @@ export const options = {
     'http_req_duration{kind:target}': ['p(95)<500', 'p(99)<1000'],
     'http_req_failed{kind:target}': ['rate<0.005'],
     dropped_iterations: ['count<1'],
+    checks: ['rate>0.995'],
   },
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
 };

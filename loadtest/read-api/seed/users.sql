@@ -1,4 +1,4 @@
--- 사용자 1,000명. VU는 앞의 100명(lt1 ~ lt100)으로 로그인한다.
+-- 사용자 1,000명. VU는 앞의 20명(lt1 ~ lt20)으로 로그인한다.
 INSERT INTO users (
     id, email, nickname, password, role, email_verified, preferred_language,
     marketing_consent, privacy_policy_agreed, terms_of_service_agreed, content_policy_agreed,

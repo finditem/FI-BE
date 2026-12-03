@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 사용법: BASE_URL=http://<서버>:8080 SIZE=<S|M|L> IMAGE_TAG=<SHA> ./run.sh <place-map|post-list> <smoke|compare|limit>
-# 선택 환경 변수: LEVEL, TYPE (place-map), SORT (post-list), LOGIN=1과 VU_PASSWORD
+# 사용법: BASE_URL=http://<서버>:8080 SIZE=<S|M|L> IMAGE_TAG=<SHA> ./run.sh <place-map|post-list|mixed> <smoke|compare|limit>
+# 선택 환경 변수: LEVEL, TYPE (place-map), SORT (post-list), POST_RATE (mixed), LOGIN=1과 VU_PASSWORD
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 target="${1:-}"
 mode="${2:-}"
-if [[ ! "$target" =~ ^(place-map|post-list)$ || ! "$mode" =~ ^(smoke|compare|limit)$ ]]; then
-  echo "사용법: $0 <place-map|post-list> <smoke|compare|limit>" >&2
+if [[ ! "$target" =~ ^(place-map|post-list|mixed)$ || ! "$mode" =~ ^(smoke|compare|limit)$ ]]; then
+  echo "사용법: $0 <place-map|post-list|mixed> <smoke|compare|limit>" >&2
   exit 1
 fi
 : "${BASE_URL:?BASE_URL을 지정해야 합니다}"
@@ -19,7 +19,7 @@ out="../results/$(date +%Y%m%d-%H%M%S)-$target-$mode"
 mkdir -p "$out"
 cat > "$out/meta.txt" <<META
 target=$target mode=$mode size=$SIZE image=$IMAGE_TAG
-level=${LEVEL:-6} type=${TYPE:-CAFE} sort=${SORT:-LATEST} login=${LOGIN:-0}
+level=${LEVEL:-6} type=${TYPE:-CAFE} sort=${SORT:-LATEST} post_rate=${POST_RATE:-5} login=${LOGIN:-0}
 META
 
 # k6는 임계값을 넘으면 99로 끝난다. 그 밖의 실패는 즉시 중단한다.

@@ -8,6 +8,7 @@
 | --- | --- |
 | 조회 지연 | p95 500ms 미만, p99 1s 미만 |
 | 실패율 | 0.5% 미만 |
+| 응답 검증(`checks`) | 99.5% 초과. 상태 코드가 200이고 결과가 있어야 합니다. |
 | `dropped_iterations` | 0. 넘으면 k6가 목표 RPS를 만들지 못한 결과입니다. |
 
 서비스의 가용성 SLO는 5xx가 아닌 응답 99.5% 이상(30일)입니다. 부하 테스트에서는 4xx도 실패로 셉니다. 쓰기 지연 SLO(95%가 500ms 이내)는 이 테스트에서 검증하지 않습니다.
@@ -67,7 +68,10 @@ export BASE_URL='<terraform output loadtest_url 값>' SIZE=S IMAGE_TAG='<커밋 
 | `place-map` | `limit` | M, `CAFE`, level 6 | `./run.sh place-map limit` |
 | `post-list` | `compare` | M, 정렬 3종의 비로그인 첫 페이지 | `SORT=MOST_VIEWED ./run.sh post-list compare` |
 | `post-list` | `limit` | M, `LATEST` | `./run.sh post-list limit` |
+| `mixed` | `compare`, `limit` | 지도 조회가 게시글 목록 조회에 주는 영향. 게시글 목록은 `POST_RATE`(기본 5 RPS)로 고정하고, mode의 RPS는 지도 조회에 적용 | `SIZE=S LEVEL=8 ./run.sh mixed limit` |
 | `post-list` | `smoke` | 로그인 동작 확인 | `LOGIN=1 VU_PASSWORD='<값>' ./run.sh post-list smoke` |
+
+`mixed`의 게시글 목록 지연은 같은 규모와 정렬의 `post-list compare` 결과와 비교합니다.
 
 장소 지도의 level 6 결과로 후보 수의 영향을 판단하기 어려우면 `LEVEL=4`, `LEVEL=8`을 추가합니다.
 
