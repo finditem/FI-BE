@@ -37,6 +37,13 @@ public class Post {
     @Column(name = "view_cnt")
     private long viewCount;
 
+    // 카운터는 PostRepository의 원자적 UPDATE로만 바꾼다. 엔티티 UPDATE가 동시에 증가한 값을 덮어쓰지 않게 한다.
+    @Column(name = "comment_count", nullable = false, insertable = false, updatable = false)
+    private long commentCount;
+
+    @Column(name = "favorite_count", nullable = false, insertable = false, updatable = false)
+    private long favoriteCount;
+
     @Column(name = "item_status")
     @Enumerated(EnumType.STRING)
     private PostStatus postStatus;

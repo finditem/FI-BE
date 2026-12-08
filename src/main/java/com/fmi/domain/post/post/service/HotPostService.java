@@ -7,7 +7,6 @@ import com.fmi.domain.post.post.repository.PostHotQueryRepository;
 import com.fmi.domain.user.block.repository.BlockedUserRepository;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -16,9 +15,6 @@ public class HotPostService {
     private final PostHotQueryRepository postHotQueryRepository;
     private final BlockedUserRepository blockedUserRepository;
 
-    @Cacheable(
-            cacheNames = "hotPostIds",
-            key = "T(java.util.Objects).toString(#postType)+'|'+#postStatus+'|'+#category+'|'+#address")
     public List<Long> getHotPostIdCandidates(
             PostType postType, PostStatus postStatus, Category category, String address, int candidateSize) {
         return postHotQueryRepository.findHotPostIds(postType, postStatus, category, address, candidateSize);

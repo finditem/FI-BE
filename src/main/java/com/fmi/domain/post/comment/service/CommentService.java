@@ -12,6 +12,7 @@ import com.fmi.domain.post.comment.web.dto.response.CommentCreateResponse;
 import com.fmi.domain.post.comment.web.dto.response.CommentDeleteResponse;
 import com.fmi.domain.post.comment.web.dto.response.CommentImageResponse;
 import com.fmi.domain.post.post.data.Post;
+import com.fmi.domain.post.post.repository.PostRepository;
 import com.fmi.domain.post.post.service.PostQueryService;
 import com.fmi.domain.user.user.converter.UserConverter;
 import com.fmi.domain.user.user.data.User;
@@ -37,6 +38,7 @@ public class CommentService {
     private final NotificationDeliveryService notificationDeliveryService;
 
     private final PostQueryService postQueryService;
+    private final PostRepository postRepository;
     private final UserQueryService userQueryService;
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
@@ -64,6 +66,8 @@ public class CommentService {
             comment = Comment.createComment(user, post, request.content());
         }
 
+        // 댓글 INSERT의 외래 키 확인이 게시글 행에 S 잠금을 걸기 전에 X 잠금을 먼저 잡아 동시 작성의 데드락을 막는다.
+        postRepository.increaseCommentCount(post.getId());
         Comment saveComment = commentRepository.save(comment);
 
         List<CommentImageResponse> commentImageList =
@@ -195,7 +199,7 @@ public class CommentService {
     public CommentDeleteResponse deleteComment(Long commentId, UserDetails userDetails) {
         User user = userQueryService.findUser(userDetails.getUsername());
         Comment comment = commentRepository
-                .findById(commentId)
+                .findByIdForUpdate(commentId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._COMMENT_NOT_FOUND));
 
         if (comment.isDeleted()) {
@@ -210,6 +214,7 @@ public class CommentService {
         }
 
         comment.delete();
+        postRepository.decreaseCommentCount(comment.getPost().getId());
 
         commentImageService.deleteAllCommentImage(comment);
         commentLikeService.deleteByComment(comment);
