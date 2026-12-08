@@ -33,6 +33,11 @@ SELECT p.id, 1 + (p.id + s.n) % 1000, 1, p.created_at
 FROM post p
 JOIN lt_seq s ON s.n <= IF(p.id % 100 = 0, 50, (p.id DIV 6) % 6);
 
+-- 앱은 댓글과 즐겨찾기를 쓸 때 게시글의 카운터를 함께 갱신한다. seed는 직접 넣었으므로 한 번에 채운다.
+UPDATE post p
+SET p.comment_count = (SELECT COUNT(*) FROM comment c WHERE c.post_id = p.id AND c.deleted = 0),
+    p.favorite_count = (SELECT COUNT(*) FROM post_favorite pf WHERE pf.post_id = p.id AND pf.is_favorite = 1);
+
 -- 이미지는 게시글마다 0~3개이며 첫 번째가 썸네일이다.
 INSERT INTO post_image (post_id, img_url, thumbnail_url, image_type)
 SELECT

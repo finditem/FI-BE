@@ -3,12 +3,14 @@ package com.fmi.domain.post.post.repository;
 import com.fmi.domain.post.post.data.Post;
 import com.fmi.domain.post.post.data.PostFavorite;
 import com.fmi.domain.user.user.data.User;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PostFavoriteRepository extends JpaRepository<PostFavorite, Long>, PostFavoriteRepositoryCustom {
     Optional<PostFavorite> findByUserAndPost(User user, Post post);
+
+    // 스냅샷이 아닌 최신 커밋 값을 읽도록 잠금 조회를 사용한다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT pf FROM PostFavorite pf WHERE pf.user = :user AND pf.post = :post")
+    Optional<PostFavorite> findByUserAndPostForUpdate(@Param("user") User user, @Param("post") Post post);
 
     List<PostFavorite> findByUserAndIsFavoriteTrue(User user);
 

@@ -9,14 +9,17 @@ import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
 import com.fmi.global.enums.SortType;
 import com.fmi.support.IntegrationTestSupport;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -30,6 +33,12 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Nested
     @DisplayName("게시글 목록을 조회할 때")
@@ -118,6 +127,45 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     .extracting(item -> item.id())
                     .containsExactlyInAnyOrderElementsOf(expectedIds);
             assertThat(result.postCount()).isEqualTo((long) expectedIds.size());
+        }
+    }
+
+    @Nested
+    @DisplayName("게시글 목록의 즐겨찾기 수를 반환할 때")
+    class DescribeFavoriteCount {
+        @Test
+        @DisplayName("게시글의 즐겨찾기 수 컬럼 값을 반환한다")
+        void itReturnsFavoriteCountColumn() {
+            // given
+            User author = userRepository.save(User.builder()
+                    .profile_img("")
+                    .nickname("즐겨찾기수작성자")
+                    .email("favorite-count@test.com")
+                    .password("password")
+                    .role(Role.USER)
+                    .build());
+            Post post = postRepository.saveAndFlush(Post.create(
+                    "지갑",
+                    "즐겨찾기시 카운터구 1",
+                    37.6,
+                    126.9,
+                    PostType.LOST,
+                    Category.WALLET,
+                    "지갑 분실",
+                    false,
+                    LocalDateTime.of(2026, 9, 10, 10, 0),
+                    Radius.DISTANCE_1000,
+                    author));
+            jdbcTemplate.update("UPDATE post SET favorite_count = 3 WHERE id = ?", post.getId());
+            entityManager.clear();
+
+            // when
+            var result = repository.searchPostsByFiltersAndSort(
+                    null, null, null, "즐겨찾기시 카운터구", SortType.LATEST, null, 10, null, Set.of());
+
+            // then
+            assertThat(result.postList()).singleElement().satisfies(item -> assertThat(item.favoriteCount())
+                    .isEqualTo(3L));
         }
     }
 }

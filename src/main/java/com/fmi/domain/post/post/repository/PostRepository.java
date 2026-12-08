@@ -32,6 +32,22 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :postId and p.deleted = false")
     void increaseViewCount(@Param("postId") Long postId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.commentCount = p.commentCount + 1 where p.id = :postId")
+    void increaseCommentCount(@Param("postId") Long postId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.commentCount = p.commentCount - 1 where p.id = :postId")
+    void decreaseCommentCount(@Param("postId") Long postId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.favoriteCount = p.favoriteCount + 1 where p.id = :postId")
+    void increaseFavoriteCount(@Param("postId") Long postId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.favoriteCount = p.favoriteCount - 1 where p.id = :postId")
+    void decreaseFavoriteCount(@Param("postId") Long postId);
+
     //    @Query("SELECT p FROM Post p LEFT JOIN FETCH p.images WHERE p.user = :user AND p.temporarySave = true")
     //    Optional<Post> findByUserAndTemporarySaveTrue(@Param("user") User user);
 
