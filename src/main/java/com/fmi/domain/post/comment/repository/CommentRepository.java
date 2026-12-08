@@ -203,6 +203,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("delete from Comment c where c.post.id = :postId")
     void deleteAllByPostId(@Param("postId") Long postId);
 
+    // MySQL은 행마다 외래 키를 검사하므로 일괄 삭제 전에 답글의 부모 참조를 해제한다.
+    @Modifying
+    @Query("update Comment c set c.parent = null where c.post.id in :postIds")
+    void clearParentByPostIds(@Param("postIds") List<Long> postIds);
+
     @Modifying
     @Query("""
                 delete from Comment c
