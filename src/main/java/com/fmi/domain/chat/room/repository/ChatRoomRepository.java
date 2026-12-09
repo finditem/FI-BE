@@ -28,4 +28,7 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
     long countChatRoomsWithMessageByPostId(@Param("postId") Long postId);
 
     List<ChatRoom> findAllByPost(Post post);
+
+    @Query("SELECT cr FROM ChatRoom cr JOIN FETCH cr.post WHERE cr.post.id IN :postIds")
+    List<ChatRoom> findAllByPostIds(@Param("postIds") List<Long> postIds);
 }
