@@ -76,7 +76,6 @@ class PostCleanupSchedulerTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "내용",
-                    false,
                     LocalDateTime.now(),
                     Radius.DISTANCE_1000,
                     author);
@@ -88,7 +87,6 @@ class PostCleanupSchedulerTest extends IntegrationTestSupport {
                     PostType.FOUND,
                     Category.BAG,
                     "내용",
-                    false,
                     LocalDateTime.now(),
                     Radius.DISTANCE_1000,
                     author);

@@ -146,7 +146,7 @@ Mock 호출 횟수만으로 DB commit, rollback, JPA flush, QueryDSL 결과나 �
 
 [Entity 생성 절차](../architecture/domain-boundaries.md#생성-검증과-객체-생성)에 따라 검증 책임과 생성 경로를 나눠 확인합니다.
 
-- Validator의 권한, 중복, 상태 등 생성 업무 조건은 단위 테스트로 검증합니다. 허용, 거절과 경계값을 확인하고 일반 게시와 임시저장처럼 조건이 다른 경로를 구분합니다.
+- Validator의 권한, 중복, 상태 등 생성 업무 조건은 단위 테스트로 검증합니다. 허용, 거절과 경계값을 확인하고 생성과 수정처럼 조건이 다른 경로를 구분합니다.
 - Bean Validation을 통과한 입력과 non-null 내부 인자에 대한 중복 검사를 Validator 테스트에 요구하지 않습니다.
 - Converter는 검증된 입력의 필드 매핑과 초기 상태를 확인합니다. Validator의 거절 조건을 Converter나 Entity 생성자 테스트에서 반복하지 않습니다.
 - Service 통합 테스트에서는 검증 실패 시 저장과 외부 효과가 발생하지 않는지 확인합니다. 검증 성공 시 Converter로 생성한 Entity의 저장 결과를 확인합니다.

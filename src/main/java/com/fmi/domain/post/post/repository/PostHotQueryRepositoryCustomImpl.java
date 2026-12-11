@@ -25,7 +25,6 @@ public class PostHotQueryRepositoryCustomImpl implements PostHotQueryRepositoryC
             PostType postType, PostStatus postStatus, Category category, String address, int limit) {
         BooleanExpression where = Expressions.allOf(
                 post.deleted.isFalse(),
-                post.temporarySave.isFalse(),
                 addressContains(address),
                 equalsPostType(postType),
                 equalsPostStatus(postStatus),

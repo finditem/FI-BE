@@ -80,7 +80,6 @@ class ChatRoomRepositoryTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.WALLET,
                         "검은색 지갑입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -92,7 +91,6 @@ class ChatRoomRepositoryTest extends IntegrationTestSupport {
                         PostType.FOUND,
                         Category.ETC,
                         "파란색 우산입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -183,7 +181,6 @@ class ChatRoomRepositoryTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.WALLET,
                         "파란색 카드지갑입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));

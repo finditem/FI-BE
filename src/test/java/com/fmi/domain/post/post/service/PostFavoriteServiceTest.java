@@ -91,7 +91,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                         i == 4 ? PostType.FOUND : PostType.LOST,
                         i == 5 ? Category.ELECTRONICS : Category.WALLET,
                         "분실물 설명",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         other));
@@ -108,7 +107,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "삭제된 분실물",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     other));
@@ -216,7 +214,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user));
@@ -278,7 +275,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user));
@@ -318,7 +314,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user));
@@ -363,7 +358,6 @@ class PostFavoriteServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user));

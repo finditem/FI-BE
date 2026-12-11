@@ -79,9 +79,7 @@ public class PostService {
         postImageService.createPostImageAtS3AndDB(images, savePost);
 
         notificationBroadcastService.notifyCategoriesForPost(post);
-        if (!post.isTemporarySave()) {
-            postStatisticsRecorder.recordPublication(post.getPostType(), occurredAt);
-        }
+        postStatisticsRecorder.recordPublication(post.getPostType(), occurredAt);
         return PostConverter.toCreateResponse(post);
     }
 
@@ -98,9 +96,6 @@ public class PostService {
                 .findActiveByIdForUpdate(postId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._POST_NOT_FOUND));
         checkPostAccessDenied(post, userDetails.getUsername());
-        postValidator.validatePublicationTransition(post, request.temporarySave());
-        boolean wasTemporary = post.isTemporarySave();
-        LocalDateTime occurredAt = LocalDateTime.now(clock);
 
         postUpdateRateLimiter.checkAndRecord(postId);
 
@@ -114,7 +109,6 @@ public class PostService {
                 request.latitude(),
                 request.longitude(),
                 request.content(),
-                request.temporarySave(),
                 request.radius(),
                 request.category());
 
@@ -131,10 +125,6 @@ public class PostService {
 
         if (!previousStatus.equals(post.getPostStatus())) {
             notifyFavoriteUsers(post, post.getPostStatus());
-        }
-
-        if (wasTemporary && !post.isTemporarySave()) {
-            postStatisticsRecorder.recordPublication(post.getPostType(), occurredAt);
         }
         return PostConverter.toUpdateResponse(post);
     }
@@ -157,7 +147,7 @@ public class PostService {
         post.softDelete(occurredAt);
         postImageService.deleteAllImageByPost(post);
         postFavoriteRepository.deleteAllByPostId(postId);
-        if (!post.isTemporarySave()) postStatisticsRecorder.recordRemoval(1, occurredAt);
+        postStatisticsRecorder.recordRemoval(1, occurredAt);
     }
 
     @Transactional
@@ -173,12 +163,10 @@ public class PostService {
                 .findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new GeneralException(ErrorStatus._USER_NOT_FOUND));
         List<Post> posts = postRepository.findActiveByUserForUpdate(user);
-        long removedCount = 0;
         for (Post post : posts) {
-            if (!post.isTemporarySave()) removedCount++;
             post.softDelete(occurredAt);
         }
-        postStatisticsRecorder.recordRemoval(removedCount, occurredAt);
+        postStatisticsRecorder.recordRemoval(posts.size(), occurredAt);
     }
 
     @Transactional
@@ -246,83 +234,6 @@ public class PostService {
         post.updatePostStatus(PostStatus.FOUND);
     }
 
-    //    @Transactional
-    //    public void saveTemporaryPost(TemporaryPostDto request, UserDetails userDetails, List<MultipartFile> images) {
-    //
-    //        User user = userRepository.findByEmail(userDetails.getUsername())
-    //                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
-    //
-    //        Optional<Post> existingTempPost = postRepository.findByUserAndTemporarySaveTrue(user);
-    //
-    //        if (existingTempPost.isEmpty()) {
-    //            Post newTempPost = postConverter.toTemporaryPostEntity(request, user);
-    //
-    //            if (images != null && !images.isEmpty()) {
-    //                List<String> s3Urls = s3Service.upload(images);
-    //                List<PostImage> postImages = postConverter.toPostImageEntities(newTempPost, s3Urls);
-    //                postImageRepository.saveAll(postImages);
-    //            }
-    //
-    //            postRepository.save(newTempPost);
-    //
-    //        } else {
-    //            Post tempPost = existingTempPost.get();
-    //            postConverter.temporaryPostFromDto(tempPost, request);
-    //            tempPost.setTemporarySave(true);
-    //
-    //            if (request.getDeleteImageIds() != null && !request.getDeleteImageIds().isEmpty()) {
-    //                List<PostImage> oldImages = postImageRepository.findByPost(tempPost);
-    //
-    //                List<PostImage> imagesToDelete = oldImages.stream()
-    //                        .filter(img -> request.getDeleteImageIds().contains(img.getId()))
-    //                        .toList();
-    //
-    //                if (!imagesToDelete.isEmpty()) {
-    //                    List<String> urlsToDelete = imagesToDelete.stream()
-    //                            .map(PostImage::getImgUrl)
-    //                            .toList();
-    //                    s3Service.delete(urlsToDelete);
-    //
-    //                    postImageRepository.deleteAll(imagesToDelete);
-    //                }
-    //            }
-    //
-    //            if (images != null && !images.isEmpty()) {
-    //                List<String> s3Urls = s3Service.upload(images);
-    //                List<PostImage> newImages = postConverter.toPostImageEntities(tempPost, s3Urls);
-    //                postImageRepository.saveAll(newImages);
-    //            }
-    //        }
-    //    }
-    //
-    //    @Transactional(readOnly = true)
-    //    public PostResponse getTemporaryPost(UserDetails userDetails) {
-    //
-    //        Post post = postRepository.findByUserEmailAndTemporarySaveTrue(userDetails.getUsername())
-    //                .orElseThrow(() -> new RuntimeException("사용자의 임시 게시글을 찾을 수 없습니다."));
-    //
-    //        return postConverter.toPostResponse(post);
-    //    }
-    //
-    //    @Transactional
-    //    public Post deleteTemporaryPost(UserDetails userDetails) {
-    //
-    //        Post post = postRepository.findByUserEmailAndTemporarySaveTrue(userDetails.getUsername())
-    //                .orElseThrow(() -> new RuntimeException("사용자의 임시 게시글을 찾을 수 없습니다."));
-    //
-    //        List<String> s3Urls = post.getImages().stream()
-    //                .map(PostImage::getImgUrl)
-    //                .toList();
-    //
-    //        if (!s3Urls.isEmpty()) {
-    //            s3Service.delete(s3Urls);
-    //        }
-    //
-    //        postRepository.delete(post);
-    //
-    //        return post;
-    //    }
-    //
     //    @Transactional
     //    public PostShareResponse getSharePost(Long postId) {
     //

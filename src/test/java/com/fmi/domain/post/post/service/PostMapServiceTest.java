@@ -93,7 +93,6 @@ class PostMapServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "노출할 게시글입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         visibleAuthor));
@@ -105,23 +104,10 @@ class PostMapServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "삭제된 게시글입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         visibleAuthor));
                 deletedPost.softDelete();
-                postRepository.save(Post.create(
-                        "임시 게시글",
-                        "서울 성동구",
-                        37.5422,
-                        127.0549,
-                        PostType.LOST,
-                        Category.ELECTRONICS,
-                        "임시 저장 게시글입니다.",
-                        true,
-                        LocalDateTime.of(2026, 9, 10, 10, 0),
-                        Radius.DISTANCE_1000,
-                        visibleAuthor));
                 postRepository.save(Post.create(
                         "차단 게시글",
                         "서울 성동구",
@@ -130,7 +116,6 @@ class PostMapServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "차단한 사용자의 게시글입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         blockedAuthor));
@@ -142,7 +127,6 @@ class PostMapServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "나를 차단한 사용자의 게시글입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         blockingAuthor));
@@ -165,7 +149,6 @@ class PostMapServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "장소에서 500미터보다 멀리 있는 게시글입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         visibleAuthor));

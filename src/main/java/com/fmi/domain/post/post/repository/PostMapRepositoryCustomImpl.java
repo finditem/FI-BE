@@ -48,8 +48,7 @@ public class PostMapRepositoryCustomImpl implements PostMapRepositoryCustom {
                 .and(p.latitude.isNotNull())
                 .and(p.longitude.isNotNull())
                 .and(p.latitude.between(minLat, maxLat))
-                .and(p.longitude.between(minLng, maxLng))
-                .and(p.temporarySave.isFalse());
+                .and(p.longitude.between(minLng, maxLng));
 
         if (excludedUserIds != null && !excludedUserIds.isEmpty()) {
             where.and(p.user.id.notIn(excludedUserIds));
@@ -87,7 +86,6 @@ public class PostMapRepositoryCustomImpl implements PostMapRepositoryCustom {
 
         BooleanBuilder where = new BooleanBuilder()
                 .and(post.deleted.isFalse())
-                .and(post.temporarySave.isFalse())
                 .and(post.latitude.isNotNull())
                 .and(post.longitude.isNotNull())
                 .and(post.latitude.between(lat - latitudeDelta, lat + latitudeDelta))
@@ -164,7 +162,6 @@ public class PostMapRepositoryCustomImpl implements PostMapRepositoryCustom {
 
         BooleanBuilder where = new BooleanBuilder();
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
         where.and(post.latitude.isNotNull());
         where.and(post.longitude.isNotNull());
         where.and(post.latitude.between(minLat, maxLat));
@@ -320,7 +317,6 @@ public class PostMapRepositoryCustomImpl implements PostMapRepositoryCustom {
 
         BooleanBuilder where = new BooleanBuilder()
                 .and(p.deleted.isFalse())
-                .and(p.temporarySave.isFalse())
                 .and(p.postType.eq(PostType.FOUND))
                 .and(p.postStatus.eq(PostStatus.SEARCHING))
                 .and(p.latitude.isNotNull())
@@ -397,7 +393,6 @@ public class PostMapRepositoryCustomImpl implements PostMapRepositoryCustom {
         where.and(post.latitude.isNotNull());
         where.and(post.longitude.isNotNull());
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
 
         if (postType != null) {
             where.and(post.postType.eq(postType));

@@ -1,7 +1,7 @@
 -- 게시글 @posts개. id가 클수록 최신 글이다.
 INSERT INTO post (
     id, user_id, title, content, address, latitude, longitude, category, item_status, post_type,
-    view_cnt, temporary_save, is_deleted, created_at, updated_at, date
+    view_cnt, is_deleted, created_at, updated_at, date
 )
 SELECT
     n,
@@ -15,7 +15,7 @@ SELECT
     IF(n % 5 = 0, 'FOUND', 'SEARCHING'),
     IF(n % 2 = 0, 'LOST', 'FOUND'),
     (n * 7919) % 1000,
-    0, 0,
+    0,
     @now - INTERVAL (@posts - n) MINUTE,
     @now - INTERVAL (@posts - n) MINUTE,
     @now - INTERVAL (@posts - n) MINUTE
