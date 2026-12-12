@@ -37,6 +37,13 @@ public class Post {
     @Column(name = "view_cnt")
     private long viewCount;
 
+    // 카운터는 PostRepository의 원자적 UPDATE로만 바꾼다. 엔티티 UPDATE가 동시에 증가한 값을 덮어쓰지 않게 한다.
+    @Column(name = "comment_count", nullable = false, insertable = false, updatable = false)
+    private long commentCount;
+
+    @Column(name = "favorite_count", nullable = false, insertable = false, updatable = false)
+    private long favoriteCount;
+
     @Column(name = "item_status")
     @Enumerated(EnumType.STRING)
     private PostStatus postStatus;
@@ -50,9 +57,6 @@ public class Post {
 
     @Column(name = "content", nullable = false, length = 500)
     private String content;
-
-    @Column(name = "temporary_save", nullable = false)
-    private boolean temporarySave;
 
     @Column(name = "date")
     private LocalDateTime date;
@@ -84,7 +88,6 @@ public class Post {
             PostType postType,
             Category category,
             String content,
-            boolean temporarySave,
             LocalDateTime date,
             Radius radius,
             User user) {
@@ -95,7 +98,6 @@ public class Post {
         this.postType = postType;
         this.category = category;
         this.content = content;
-        this.temporarySave = temporarySave;
         this.date = date;
         this.radius = radius;
         this.postStatus = PostStatus.SEARCHING;
@@ -112,53 +114,10 @@ public class Post {
             PostType postType,
             Category category,
             String content,
-            boolean temporarySave,
             LocalDateTime date,
             Radius radius,
             User user) {
-        return new Post(
-                title, address, latitude, longitude, postType, category, content, temporarySave, date, radius, user);
-    }
-
-    public static Post createTemporary(User user) {
-        Post post = new Post();
-        post.user = user;
-        post.temporarySave = true;
-        post.title = "";
-        post.address = "";
-        post.content = "";
-        post.postStatus = PostStatus.SEARCHING;
-        post.createdAt = LocalDateTime.now();
-        post.viewCount = 0;
-
-        return post;
-    }
-
-    public void updateTemporary(
-            PostType postType,
-            Category category,
-            Radius radius,
-            LocalDateTime date,
-            String title,
-            String address,
-            String content,
-            Double latitude,
-            Double longitude) {
-
-        applyIfNotNull(postType, this::setPostType);
-        applyIfNotNull(category, this::setCategory);
-        applyIfNotNull(radius, this::setRadius);
-        applyIfNotNull(date, this::setDate);
-
-        applyIfNotBlank(title, this::setTitle);
-        applyIfNotBlank(address, this::setAddress);
-        applyIfNotBlank(content, this::setContent);
-
-        applyIfNotNull(latitude, this::setLatitude);
-        applyIfNotNull(longitude, this::setLongitude);
-
-        this.temporarySave = true;
-        this.updatedAt = LocalDateTime.now();
+        return new Post(title, address, latitude, longitude, postType, category, content, date, radius, user);
     }
 
     public boolean isNew() {
@@ -183,7 +142,6 @@ public class Post {
             Double latitude,
             Double longitude,
             String content,
-            Boolean temporarySave,
             Radius radius,
             Category category) {
 
@@ -194,7 +152,6 @@ public class Post {
         applyIfNotNull(latitude, this::setLatitude);
         applyIfNotNull(longitude, this::setLongitude);
         applyIfNotNull(content, this::setContent);
-        applyIfNotNull(temporarySave, this::setTemporarySave);
         applyIfNotNull(radius, this::setRadius);
         applyIfNotNull(category, this::setCategory);
 
@@ -220,9 +177,5 @@ public class Post {
 
     private <T> void applyIfNotNull(T value, Consumer<T> setter) {
         if (Objects.nonNull(value)) setter.accept(value);
-    }
-
-    private void applyIfNotBlank(String value, Consumer<String> setter) {
-        if (Objects.nonNull(value) && !value.isBlank()) setter.accept(value);
     }
 }

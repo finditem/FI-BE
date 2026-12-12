@@ -56,13 +56,8 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
 
         BooleanExpression pageWhere = Expressions.allOf(baseWhere, cursorCondition(post, sortType, cursor));
 
-        Long postCount = queryFactory
-                .select(post.id.countDistinct())
-                .from(post)
-                .leftJoin(postFavorite)
-                .on(postFavorite.post.eq(post), postFavorite.isFavorite.isTrue())
-                .where(baseWhere)
-                .fetchOne();
+        Long postCount =
+                queryFactory.select(post.id.count()).from(post).where(baseWhere).fetchOne();
 
         if (Objects.isNull(postCount)) postCount = 0L;
 
@@ -114,17 +109,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
                         t -> Objects.requireNonNull(t.get(listThumbnailUrl)),
                         (a, b) -> a));
 
-        Map<Long, Long> favoriteCountMap = queryFactory
-                .select(postFavorite.post.id, postFavorite.favorite_id.count())
-                .from(postFavorite)
-                .where(postFavorite.post.id.in(postIdList), postFavorite.isFavorite.isTrue())
-                .groupBy(postFavorite.post.id)
-                .fetch()
-                .stream()
-                .collect(Collectors.toMap(
-                        t -> Objects.requireNonNull(t.get(postFavorite.post.id)),
-                        t -> Objects.requireNonNull(t.get(postFavorite.favorite_id.count()))));
-
         Set<Long> myFavoritePostIds = Objects.isNull(userId)
                 ? Set.of()
                 : new HashSet<>(queryFactory
@@ -150,7 +134,7 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         List<PostBriefResponse> postList = posts.stream()
                 .map(p -> {
                     Long pid = p.getId();
-                    long favCnt = favoriteCountMap.getOrDefault(pid, 0L);
+                    long favCnt = p.getFavoriteCount();
 
                     boolean isNew = p.isNew();
                     boolean isHot = hotPostsIds != null && hotPostsIds.contains(pid);
@@ -195,7 +179,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         BooleanBuilder baseWhere = new BooleanBuilder();
         baseWhere.and(post.user.id.eq(userId));
         baseWhere.and(post.deleted.isFalse());
-        baseWhere.and(post.temporarySave.isFalse());
         baseWhere.and(equalsPostType(post, postType));
         baseWhere.and(equalsPostStatus(post, postStatus));
         baseWhere.and(equalsCategory(post, category));
@@ -342,7 +325,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         }
 
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
 
         return queryFactory
                 .selectFrom(post)
@@ -361,7 +343,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         BooleanBuilder where = new BooleanBuilder().and(buildKeywordCondition(post, keyword));
 
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
 
         Long count =
                 queryFactory.select(post.id.count()).from(post).where(where).fetchOne();
@@ -406,7 +387,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
                 .selectFrom(post)
                 .where(
                         post.deleted.isFalse(),
-                        post.temporarySave.isFalse(),
                         post.id.ne(postId),
                         post.category.eq(base.getCategory()),
                         post.postType.eq(oppositeType),

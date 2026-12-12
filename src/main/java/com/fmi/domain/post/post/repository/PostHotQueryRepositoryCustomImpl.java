@@ -2,14 +2,11 @@ package com.fmi.domain.post.post.repository;
 
 import static com.fmi.domain.post.post.data.QPost.post;
 
-import com.fmi.domain.post.comment.data.QComment;
-import com.fmi.domain.post.post.data.QPostFavorite;
 import com.fmi.domain.post.post.data.enums.Category;
 import com.fmi.domain.post.post.data.enums.PostStatus;
 import com.fmi.domain.post.post.data.enums.PostType;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
-import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import java.util.Map;
@@ -26,32 +23,21 @@ public class PostHotQueryRepositoryCustomImpl implements PostHotQueryRepositoryC
     @Override
     public List<Long> findHotPostIds(
             PostType postType, PostStatus postStatus, Category category, String address, int limit) {
-        QPostFavorite postFavorite = QPostFavorite.postFavorite;
-        QComment comment = QComment.comment;
-
         BooleanExpression where = Expressions.allOf(
-                post.temporarySave.isFalse(),
+                post.deleted.isFalse(),
                 addressContains(address),
                 equalsPostType(postType),
                 equalsPostStatus(postStatus),
                 equalsCategory(category));
 
-        NumberExpression<Long> commentCount = comment.id.count();
-        NumberExpression<Long> favoriteCount = postFavorite.favorite_id.count();
-
         return queryFactory
                 .select(post.id)
                 .from(post)
-                .leftJoin(comment)
-                .on(comment.post.eq(post), comment.deleted.isFalse())
-                .leftJoin(postFavorite)
-                .on(postFavorite.post.eq(post), postFavorite.isFavorite.isTrue())
                 .where(where)
-                .groupBy(post.id)
                 .orderBy(
-                        commentCount.desc(),
+                        post.commentCount.desc(),
                         post.viewCount.desc(),
-                        favoriteCount.desc(),
+                        post.favoriteCount.desc(),
                         post.createdAt.desc(),
                         post.id.desc())
                 .limit(limit)

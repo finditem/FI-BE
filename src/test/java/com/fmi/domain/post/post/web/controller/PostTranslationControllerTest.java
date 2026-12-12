@@ -25,7 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest({PostController.class, TemporaryPostController.class, PostTranslationController.class})
+@WebMvcTest({PostController.class, PostTranslationController.class})
 @Import({SecurityConfig.class, AuthCookieResolver.class})
 @ActiveProfiles("test")
 @DisplayName("PostTranslationController")
@@ -56,9 +56,6 @@ class PostTranslationControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
-
-    @MockitoBean
-    private TemporaryPostService temporaryPostService;
 
     @MockitoBean
     private PostTranslationService postTranslationService;

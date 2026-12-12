@@ -25,7 +25,7 @@ BEGIN
       AND privacy_policy_agreed = TRUE AND terms_of_service_agreed = TRUE;
     INSERT INTO post_statistics (statistics_date, started_at, opening_post_count)
     SELECT DATE(started), started, COUNT(*) FROM post
-    WHERE is_deleted = FALSE AND temporary_save = FALSE;
+    WHERE is_deleted = FALSE;
     COMMIT;
 END$$
 DELIMITER ;

@@ -25,8 +25,6 @@ public record PostUpdateRequest(
 
         @Size(min = 1, max = 500, message = "본문은 최대 500자까지 입력 가능합니다.") String content,
 
-        Boolean temporarySave,
-
         Radius radius,
 
         Category category,
