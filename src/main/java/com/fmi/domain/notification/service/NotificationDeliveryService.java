@@ -8,6 +8,8 @@ import com.fmi.domain.notification.data.enums.ReferenceType;
 import com.fmi.domain.notification.repository.NotificationRepository;
 import com.fmi.domain.notification.repository.NotificationSettingsRepository;
 import com.fmi.domain.user.user.data.User;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,8 @@ public class NotificationDeliveryService {
     private final SseEmitterService sseEmitterService;
 
     private final WebPushService webPushService;
+
+    private final Clock clock;
 
     /**
      * 알림 생성 (내부 사용 - 다른 Service에서 호출)
@@ -119,12 +123,22 @@ public class NotificationDeliveryService {
     }
 
     /**
-     * 새로운 알림 갱신 (채팅 알림 갱신용)
+     * 채팅방 알림 생성 또는 갱신 (채팅 알림용)
+     * 알림이 있으면 그 행만 갱신하고, 없을 때만 upsert로 생성합니다.
+     * 같은 채팅방에 메시지가 동시에 도착해도 (user_id, room_id, type) UNIQUE 제약으로 알림을 하나만 유지합니다.
      */
     @Transactional
-    public void updateChatNotification(Notification notification, String newMessage) {
-        notification.updateContent(newMessage);
-        log.info(" 알림 갱신 완료: {}", notification.getNotificationId());
+    public void saveChatNotification(
+            User user, NotificationType type, String title, String message, Long referenceId, Long roomId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Notification notification = notificationRepository
+                .findByUserAndRoomIdAndType(user, roomId, type)
+                .map(existing -> {
+                    existing.updateContent(message, now);
+                    return existing;
+                })
+                .orElseGet(() -> insertChatNotification(user, type, title, message, referenceId, roomId, now));
+        log.info(" 채팅 알림 저장 완료: {}", notification.getNotificationId());
 
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -132,37 +146,40 @@ public class NotificationDeliveryService {
                 public void afterCommit() {
                     try {
                         // SSE로 실시간 푸시
-                        sseEmitterService.sendToUser(
-                                notification.getUser().getId(), notificationConverter.toListDTO(notification));
+                        sseEmitterService.sendToUser(user.getId(), notificationConverter.toListDTO(notification));
                         log.info(
-                                "SSE 알림 갱신 전송: userId={}, notificationId={}",
-                                notification.getUser().getId(),
+                                "SSE 채팅 알림 전송: userId={}, notificationId={}",
+                                user.getId(),
                                 notification.getNotificationId());
                     } catch (Exception e) {
-                        log.warn(
-                                "SSE 알림 갱신 전송 실패: userId={}",
-                                notification.getUser().getId(),
-                                e);
+                        log.warn("SSE 채팅 알림 전송 실패: userId={}", user.getId(), e);
                     }
                     // Web Push 발송
                     try {
-                        String url =
-                                buildNotificationUrl(notification.getReferenceType(), notification.getReferenceId());
-                        webPushService.sendPush(
-                                notification.getUser(),
-                                notification.getTitle(),
-                                newMessage,
-                                url,
-                                notification.getType().name());
+                        String url = buildNotificationUrl(ReferenceType.CHAT, referenceId);
+                        webPushService.sendPush(user, notification.getTitle(), message, url, type.name());
                     } catch (Exception e) {
-                        log.warn(
-                                "Web Push 갱신 발송 실패: userId={}",
-                                notification.getUser().getId(),
-                                e);
+                        log.warn("Web Push 채팅 알림 발송 실패: userId={}", user.getId(), e);
                     }
                 }
             });
         }
+    }
+
+    // 스냅샷에 없던 알림은 다른 트랜잭션이 먼저 만들었을 수 있으므로 upsert 뒤 잠금 조회로 최신 행을 읽음
+    private Notification insertChatNotification(
+            User user,
+            NotificationType type,
+            String title,
+            String message,
+            Long referenceId,
+            Long roomId,
+            LocalDateTime now) {
+        notificationRepository.upsertChatNotification(
+                user.getId(), type.name(), title, message, ReferenceType.CHAT.name(), referenceId, roomId, now);
+        return notificationRepository
+                .findForUpdateByUserAndRoomIdAndType(user, roomId, type)
+                .orElseThrow();
     }
 
     /**
