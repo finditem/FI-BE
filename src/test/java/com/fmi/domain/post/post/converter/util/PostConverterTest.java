@@ -28,7 +28,6 @@ class PostConverterTest {
                 PostType.LOST,
                 Category.ELECTRONICS,
                 "휴대전화를 잃어버렸습니다.",
-                false,
                 occurredAt,
                 Radius.DISTANCE_1000,
                 null);

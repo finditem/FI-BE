@@ -80,7 +80,6 @@ class PostServiceUpdateTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.WALLET,
                         "수정 롤백 검증",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -95,7 +94,7 @@ class PostServiceUpdateTest extends IntegrationTestSupport {
                         .roles("USER")
                         .build();
                 PostUpdateRequest request = new PostUpdateRequest(
-                        null, null, null, null, null, null, null, null, null, null, List.of(), Long.MAX_VALUE);
+                        null, null, null, null, null, null, null, null, null, List.of(), Long.MAX_VALUE);
 
                 // when & then
                 assertThatThrownBy(() -> postService.updatePost(post.getId(), request, principal, null))
@@ -141,7 +140,6 @@ class PostServiceUpdateTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.WALLET,
                         "수정 교체 검증",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -155,8 +153,8 @@ class PostServiceUpdateTest extends IntegrationTestSupport {
                         .password("test-password")
                         .roles("USER")
                         .build();
-                PostUpdateRequest request = new PostUpdateRequest(
-                        null, null, null, null, null, null, null, null, null, null, List.of(), null);
+                PostUpdateRequest request =
+                        new PostUpdateRequest(null, null, null, null, null, null, null, null, null, List.of(), null);
 
                 // when
                 postService.updatePost(

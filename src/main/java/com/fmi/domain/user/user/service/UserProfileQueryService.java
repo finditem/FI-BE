@@ -103,9 +103,8 @@ public class UserProfileQueryService {
         switch (resolvedType) {
             case POSTS -> {
                 Slice<Post> postSlice = (cursor == null)
-                        ? postRepository.findByUserAndTemporarySaveFalseAndDeletedFalseOrderByIdDesc(
-                                targetUser, pageRequest)
-                        : postRepository.findByUserAndTemporarySaveFalseAndDeletedFalseAndIdLessThanOrderByIdDesc(
+                        ? postRepository.findByUserAndDeletedFalseOrderByIdDesc(targetUser, pageRequest)
+                        : postRepository.findByUserAndDeletedFalseAndIdLessThanOrderByIdDesc(
                                 targetUser, cursor, pageRequest);
 
                 List<Post> postList = postSlice.getContent();

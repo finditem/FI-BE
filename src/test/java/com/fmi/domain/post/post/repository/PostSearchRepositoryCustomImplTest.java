@@ -64,7 +64,6 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));
@@ -76,7 +75,6 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.BAG,
                     "가방 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));
@@ -88,7 +86,6 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     PostType.FOUND,
                     Category.WALLET,
                     "지갑 습득",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));
@@ -100,7 +97,6 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));
@@ -152,7 +148,6 @@ class PostSearchRepositoryCustomImplTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "지갑 분실",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));

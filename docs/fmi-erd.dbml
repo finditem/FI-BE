@@ -49,7 +49,6 @@ Table post {
   item_status varchar(20) [note: 'FOUND, SEARCHING']
   post_type varchar(20) [note: 'FOUND, LOST']
   radius int
-  temporary_save boolean [not null]
   title varchar(50) [not null]
   updated_at datetime
   view_cnt bigint

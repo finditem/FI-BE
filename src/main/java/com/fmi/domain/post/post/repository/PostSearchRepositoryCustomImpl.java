@@ -179,7 +179,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         BooleanBuilder baseWhere = new BooleanBuilder();
         baseWhere.and(post.user.id.eq(userId));
         baseWhere.and(post.deleted.isFalse());
-        baseWhere.and(post.temporarySave.isFalse());
         baseWhere.and(equalsPostType(post, postType));
         baseWhere.and(equalsPostStatus(post, postStatus));
         baseWhere.and(equalsCategory(post, category));
@@ -326,7 +325,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         }
 
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
 
         return queryFactory
                 .selectFrom(post)
@@ -345,7 +343,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
         BooleanBuilder where = new BooleanBuilder().and(buildKeywordCondition(post, keyword));
 
         where.and(post.deleted.isFalse());
-        where.and(post.temporarySave.isFalse());
 
         Long count =
                 queryFactory.select(post.id.count()).from(post).where(where).fetchOne();
@@ -390,7 +387,6 @@ public class PostSearchRepositoryCustomImpl implements PostSearchRepositoryCusto
                 .selectFrom(post)
                 .where(
                         post.deleted.isFalse(),
-                        post.temporarySave.isFalse(),
                         post.id.ne(postId),
                         post.category.eq(base.getCategory()),
                         post.postType.eq(oppositeType),

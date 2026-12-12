@@ -36,8 +36,8 @@ class PostOpenApiTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("분리된 임시저장과 번역 API의 경로, 메서드, Post 태그와 operationId를 유지한다")
-        void itPreservesTemporaryPostAndTranslationContracts() throws Exception {
+        @DisplayName("임시저장 API는 없고 번역 API의 경로, 메서드, Post 태그와 operationId를 유지한다")
+        void itRemovesTemporaryPostAndPreservesTranslationContracts() throws Exception {
             // given: 전체 애플리케이션이 시작되므로 중복된 Spring MVC 매핑은 context 로딩 시 거절된다.
 
             // when
@@ -45,16 +45,7 @@ class PostOpenApiTest extends IntegrationTestSupport {
 
             // then
             response.andExpect(status().isOk())
-                    .andExpect(jsonPath("$.paths['/posts/temp'].length()").value(3))
-                    .andExpect(jsonPath("$.paths['/posts/temp'].get.tags", contains("Post")))
-                    .andExpect(
-                            jsonPath("$.paths['/posts/temp'].get.operationId").value("getTemporaryPost"))
-                    .andExpect(jsonPath("$.paths['/posts/temp'].post.tags", contains("Post")))
-                    .andExpect(
-                            jsonPath("$.paths['/posts/temp'].post.operationId").value("saveTemporaryPost"))
-                    .andExpect(jsonPath("$.paths['/posts/temp'].delete.tags", contains("Post")))
-                    .andExpect(jsonPath("$.paths['/posts/temp'].delete.operationId")
-                            .value("deleteTemporaryPost"))
+                    .andExpect(jsonPath("$.paths['/posts/temp']").doesNotExist())
                     .andExpect(jsonPath("$.paths['/posts/{postId}/translate'].length()")
                             .value(1))
                     .andExpect(jsonPath("$.paths['/posts/{postId}/translate'].get.tags", contains("Post")))

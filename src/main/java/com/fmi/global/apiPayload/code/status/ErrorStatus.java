@@ -85,8 +85,6 @@ public enum ErrorStatus implements BaseErrorCode {
             HttpStatus.SERVICE_UNAVAILABLE, "ADMIN_STATISTICS503-NOT_INITIALIZED", "통계가 초기화되지 않았습니다."),
 
     // 게시글 관련 응답
-    _POST_PUBLICATION_CANNOT_BE_REVERTED(
-            HttpStatus.BAD_REQUEST, "POST400-PUBLICATION_CANNOT_BE_REVERTED", "공개한 게시글은 임시저장으로 되돌릴 수 없습니다."),
     _POST_NOT_FOUND(HttpStatus.NOT_FOUND, "POST404-NOT_FOUND", "존재하지 않는 게시글입니다."),
     _POST_ACCESS_DENIED(HttpStatus.FORBIDDEN, "POST403-ACCESS_DENIED", "해당 글에 접근 권한이 없습니다"),
     _POST_FAVORITE_NOT_FOUND(HttpStatus.NOT_FOUND, "POST-FAVORITE-NOT_FOUND", "해당 게시글에 대한 즐겨찾기를 하지 않았습니다."),
@@ -94,7 +92,6 @@ public enum ErrorStatus implements BaseErrorCode {
     _POST_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "POST_IMAGE-NOT_FOUND", "해당하는 게시글 이미지가 없습니다."),
     _POST_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "POST400-DATE_IN_FUTURE", "분실 또는 습득 일시는 미래일 수 없습니다."),
 
-    _TEMP_POST_NOT_FOUND(HttpStatus.NOT_FOUND, "TEMP-POST404-NOT_FOUND", "임시저장글이 존재하지 않습니다."),
     _POST_UPDATE_RATE_LIMITED(
             HttpStatus.TOO_MANY_REQUESTS, "POST429-UPDATE_RATE_LIMITED", "게시글 수정이 1분에 5번을 초과했습니다. 잠시 후 다시 시도해주세요."),
 

@@ -75,7 +75,6 @@ class PostDetailServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.WALLET,
                     "상세 조회 트랜잭션 검증",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     author));
