@@ -19,7 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 import net.coobird.thumbnailator.Thumbnails;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -30,7 +31,6 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class S3Service {
     private final S3Client s3Client;
 
@@ -173,13 +173,35 @@ public class S3Service {
     }
 
     // 이미지의 public url을 이용하여 S3에서 해당 이미지를 제거, getKeyFromImageAddress 메서드를 호출하여 삭제에 필요한 key 획득
+    // 트랜잭션 안에서 호출하면 커밋 뒤에 삭제한다. 롤백되면 삭제하지 않아 DB에 남은 이미지 URL이 깨지지 않는다.
     public void delete(List<String> imageUrls) {
         if (imageUrls == null || imageUrls.isEmpty()) {
             return;
         }
 
-        List<String> keys = imageUrls.stream().map(this::getKeyFromImageUrls).toList();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteAfterCommit(imageUrls);
+                }
+            });
+            return;
+        }
 
+        deleteObjects(imageUrls.stream().map(this::getKeyFromImageUrls).toList());
+    }
+
+    // 이미 커밋된 요청은 실패시키지 않고, 삭제하지 못한 파일은 로그로 남긴다. URL 형식 오류도 같다.
+    private void deleteAfterCommit(List<String> imageUrls) {
+        try {
+            deleteObjects(imageUrls.stream().map(this::getKeyFromImageUrls).toList());
+        } catch (Exception exception) {
+            log.warn("커밋 뒤 S3 이미지 삭제에 실패했습니다. urls={}", imageUrls, exception);
+        }
+    }
+
+    private void deleteObjects(List<String> keys) {
         try {
             // S3에서 파일을 삭제하기 위한 요청 객체 생성
             DeleteObjectsRequest deleteObjectsRequest = DeleteObjectsRequest.builder()
@@ -212,7 +234,10 @@ public class S3Service {
             URL url = new URI(imageUrl).toURL(); // 인코딩된 주소를 URI 객체로 변환 후 URL 객체로 변환
             String decodedKey =
                     URLDecoder.decode(url.getPath(), StandardCharsets.UTF_8); // URI에서 경로 부분을 가져와 URL 디코딩을 통해 실제 키로 변환
-            return decodedKey.substring(1); // 경로 앞에 '/'가 있으므로 이를 제거한 뒤 반환
+            String key = decodedKey.substring(1); // 경로 앞에 '/'가 있으므로 이를 제거
+            // 경로 방식 URL(host/bucket/key)이면 버킷 이름도 제거
+            String bucketPrefix = bucketName + "/";
+            return key.startsWith(bucketPrefix) ? key.substring(bucketPrefix.length()) : key;
         } catch (Exception exception) {
             log.error(exception.getMessage(), exception);
             throw new GeneralException(ErrorStatus._INVALID_URL_FORMAT);

@@ -2,9 +2,6 @@ package com.fmi.domain.place.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 
 import com.fmi.domain.place.data.Place;
 import com.fmi.domain.place.data.PlaceDailySchedule;
@@ -16,10 +13,8 @@ import com.fmi.domain.place.exception.PlaceErrorStatus;
 import com.fmi.domain.place.repository.PlaceBusinessHourRepository;
 import com.fmi.domain.place.repository.PlaceOperationPeriodRepository;
 import com.fmi.domain.place.repository.PlaceRepository;
-import com.fmi.external.storage.S3Service;
 import com.fmi.global.apiPayload.exception.GeneralException;
 import com.fmi.global.data.EntityStatus;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -33,7 +28,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.services.s3.S3Client;
 
 @DisplayName("PlaceService")
 class PlaceServiceTest extends IntegrationTestSupport {
@@ -51,19 +46,12 @@ class PlaceServiceTest extends IntegrationTestSupport {
     private PlaceService placeService;
 
     @Autowired
-    private S3Service s3Service;
+    private S3Client s3Client;
 
     @BeforeEach
     void setUp() {
         placeBusinessHourRepository.deleteAll();
         placeRepository.deleteAll();
-        reset(s3Service);
-        when(s3Service.uploadWithThumbnail(anyList())).thenAnswer(invocation -> {
-            List<MultipartFile> files = invocation.getArgument(0);
-            String filename = files.get(0).getOriginalFilename();
-            return List.of(
-                    new UploadedImage("https://storage.test/original-" + filename, "https://storage.test/" + filename));
-        });
     }
 
     @Nested
@@ -86,11 +74,18 @@ class PlaceServiceTest extends IntegrationTestSupport {
 
             // when
             Long placeId = placeService.create(
-                    command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1}));
+                    command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE));
 
             // then
             Place place = placeRepository.findById(placeId).orElseThrow();
-            assertThat(place.getThumbnailUrl()).isEqualTo("https://storage.test/thumbnail.png");
+            String thumbnailUrl = place.getThumbnailUrl();
+            String thumbnailKey =
+                    thumbnailUrl.substring(thumbnailUrl.indexOf("/test-bucket/") + "/test-bucket/".length());
+            assertThat(thumbnailKey).startsWith("thumb_");
+            assertThat(s3Client.listObjectsV2(
+                                    request -> request.bucket("test-bucket").prefix(thumbnailKey))
+                            .contents())
+                    .hasSize(1);
             assertThat(placeBusinessHourRepository.findAllByPlaceId(placeId)).hasSize(7);
         }
 
@@ -119,7 +114,7 @@ class PlaceServiceTest extends IntegrationTestSupport {
 
             // when & then
             assertThatThrownBy(() -> placeService.create(
-                            command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1})))
+                            command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE)))
                     .isInstanceOf(RuntimeException.class);
             assertThat(placeRepository.count()).isZero();
             assertThat(placeBusinessHourRepository.count()).isZero();
@@ -144,7 +139,7 @@ class PlaceServiceTest extends IntegrationTestSupport {
             PlaceUpsertCommand original = new PlaceUpsertCommand(
                     "성수 카페", "서울 성동구", 37.54, 127.05, "성수역", 320, PlaceType.CAFE, null, null, originalSchedules);
             Long placeId = placeService.create(
-                    original, new MockMultipartFile("thumbnail", "old.png", "image/png", new byte[] {1}));
+                    original, new MockMultipartFile("thumbnail", "old.png", "image/png", PNG_IMAGE));
             List<PlaceDailySchedule> revisedSchedules = Arrays.stream(DayOfWeek.values())
                     .map(day -> new PlaceDailySchedule(
                             day,
@@ -155,14 +150,24 @@ class PlaceServiceTest extends IntegrationTestSupport {
             PlaceUpsertCommand revised = new PlaceUpsertCommand(
                     "수정 카페", "서울 성동구", 37.54, 127.05, "뚝섬역", 120, PlaceType.CAFE, null, null, revisedSchedules);
 
+            String oldThumbnailUrl =
+                    placeRepository.findById(placeId).orElseThrow().getThumbnailUrl();
+
             // when
             placeService.update(
-                    placeId, revised, new MockMultipartFile("thumbnail", "new.png", "image/png", new byte[] {2}));
+                    placeId, revised, new MockMultipartFile("thumbnail", "new.png", "image/png", PNG_IMAGE));
 
             // then
             Place place = placeRepository.findById(placeId).orElseThrow();
             assertThat(place.getName()).isEqualTo("수정 카페");
-            assertThat(place.getThumbnailUrl()).isEqualTo("https://storage.test/new.png");
+            String newThumbnailUrl = place.getThumbnailUrl();
+            String newThumbnailKey =
+                    newThumbnailUrl.substring(newThumbnailUrl.indexOf("/test-bucket/") + "/test-bucket/".length());
+            assertThat(newThumbnailUrl).isNotEqualTo(oldThumbnailUrl);
+            assertThat(s3Client.listObjectsV2(
+                                    request -> request.bucket("test-bucket").prefix(newThumbnailKey))
+                            .contents())
+                    .hasSize(1);
             assertThat(placeBusinessHourRepository.findAllByPlaceId(placeId))
                     .filteredOn(businessHour -> businessHour.isActive())
                     .allMatch(businessHour ->
@@ -183,7 +188,7 @@ class PlaceServiceTest extends IntegrationTestSupport {
             PlaceUpsertCommand createCommand = new PlaceUpsertCommand(
                     "성수 카페", "서울 성동구", 37.54, 127.05, "성수역", 320, PlaceType.CAFE, null, null, schedules);
             Long placeId = placeService.create(
-                    createCommand, new MockMultipartFile("thumbnail", "old.png", "image/png", new byte[] {1}));
+                    createCommand, new MockMultipartFile("thumbnail", "old.png", "image/png", PNG_IMAGE));
             PlaceUpsertCommand updateCommand = new PlaceUpsertCommand(
                     "성수 팝업",
                     "서울 성동구",
@@ -225,7 +230,7 @@ class PlaceServiceTest extends IntegrationTestSupport {
                     LocalDate.of(2026, 9, 20),
                     schedules);
             Long placeId = placeService.create(
-                    original, new MockMultipartFile("thumbnail", "old.png", "image/png", new byte[] {1}));
+                    original, new MockMultipartFile("thumbnail", "old.png", "image/png", PNG_IMAGE));
             Long operationPeriodId = placeOperationPeriodRepository
                     .findByPlaceId(placeId)
                     .orElseThrow()
@@ -278,7 +283,7 @@ class PlaceServiceTest extends IntegrationTestSupport {
             PlaceUpsertCommand command = new PlaceUpsertCommand(
                     "성수 카페", "서울 성동구", 37.54, 127.05, "성수역", 320, PlaceType.CAFE, null, null, schedules);
             Long placeId = placeService.create(
-                    command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1}));
+                    command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE));
 
             // when
             placeService.delete(placeId);

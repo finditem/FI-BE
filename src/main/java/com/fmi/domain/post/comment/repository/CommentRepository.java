@@ -2,12 +2,15 @@ package com.fmi.domain.post.comment.repository;
 
 import com.fmi.domain.post.comment.data.Comment;
 import com.fmi.domain.user.user.data.User;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +18,10 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Comment c WHERE c.id = :id")
+    Optional<Comment> findByIdForUpdate(@Param("id") Long id);
 
     // 특정 사용자의 댓글 조회 (익명화 처리용)
     List<Comment> findByUser(User user);
@@ -202,6 +209,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Comment c where c.post.id = :postId")
     void deleteAllByPostId(@Param("postId") Long postId);
+
+    // MySQL은 행마다 외래 키를 검사하므로 일괄 삭제 전에 답글의 부모 참조를 해제한다.
+    @Modifying
+    @Query("update Comment c set c.parent = null where c.post.id in :postIds")
+    void clearParentByPostIds(@Param("postIds") List<Long> postIds);
 
     @Modifying
     @Query("""

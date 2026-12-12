@@ -12,14 +12,12 @@ import com.fmi.domain.post.post.web.dto.request.*;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
-import com.fmi.external.storage.S3Service;
 import com.fmi.global.apiPayload.exception.GeneralException;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,9 +27,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @DisplayName("PostStatisticsService")
 class PostStatisticsServiceTest extends IntegrationTestSupport {
-    @Autowired
-    S3Service s3;
-
     @Autowired
     PostStatisticsService service;
 
@@ -55,7 +50,6 @@ class PostStatisticsServiceTest extends IntegrationTestSupport {
 
     @BeforeEach
     void setUp() throws Exception {
-        Mockito.reset(s3);
         jdbc.execute("DROP TABLE IF EXISTS user_statistics");
         jdbc.execute("DROP TABLE IF EXISTS post_statistics");
         try (var c = jdbc.getDataSource().getConnection()) {
@@ -172,51 +166,8 @@ class PostStatisticsServiceTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("임시저장의 최초 공개만 기록하고 공개 취소를 거부한다")
-        void itRecordsFirstPublicationAndRejectsDraftReversion() {
-            User user = User.builder()
-                    .profile_img("")
-                    .email("draft-stats-" + UUID.randomUUID() + "@example.com")
-                    .nickname("임시통계" + UUID.randomUUID().toString().substring(0, 8))
-                    .password("test-password")
-                    .role(Role.USER)
-                    .build();
-            users.saveAndFlush(user);
-            Post draft = Post.create(
-                    "임시 글",
-                    "서울",
-                    37.5,
-                    127.0,
-                    PostType.FOUND,
-                    Category.ETC,
-                    "내용",
-                    true,
-                    LocalDateTime.of(2026, 9, 10, 10, 0),
-                    Radius.DISTANCE_1000,
-                    user);
-            repository.saveAndFlush(draft);
-            var principal = org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
-                    .password("test")
-                    .roles("USER")
-                    .build();
-            var publish =
-                    new PostUpdateRequest(null, null, null, null, null, null, null, false, null, null, List.of(), null);
-            posts.updatePost(draft.getId(), publish, principal, List.of());
-            posts.updatePost(draft.getId(), publish, principal, List.of());
-            assertThat(service.get(LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 10)))
-                    .isEqualTo(new PostStatisticsResult(101, 0, 1));
-            var revert =
-                    new PostUpdateRequest(null, null, null, null, null, null, null, true, null, null, List.of(), null);
-            assertThatThrownBy(() -> posts.updatePost(draft.getId(), revert, principal, List.of()))
-                    .isInstanceOf(GeneralException.class)
-                    .satisfies(e -> assertThat(
-                                    ((GeneralException) e).getErrorReason().getMessage())
-                            .contains("임시저장"));
-        }
-
-        @Test
-        @DisplayName("일괄 삭제는 공개 글만 집계하고 rollback 후 통계와 삭제 상태를 복원한다")
-        void itCountsPublishedBulkRemovalAndRollsBack() {
+        @DisplayName("일괄 삭제를 집계하고 rollback 후 통계와 삭제 상태를 복원한다")
+        void itCountsBulkRemovalAndRollsBack() {
             User user = User.builder()
                     .profile_img("")
                     .email("bulk-stats-" + UUID.randomUUID() + "@example.com")
@@ -233,23 +184,10 @@ class PostStatisticsServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.ETC,
                     "내용",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user);
-            Post draft = Post.create(
-                    "임시 글",
-                    "서울",
-                    37.5,
-                    127.0,
-                    PostType.FOUND,
-                    Category.ETC,
-                    "내용",
-                    true,
-                    LocalDateTime.of(2026, 9, 10, 10, 0),
-                    Radius.DISTANCE_1000,
-                    user);
-            repository.saveAllAndFlush(List.of(published, draft));
+            repository.saveAndFlush(published);
             var tx = new TransactionTemplate(transactions);
             tx.executeWithoutResult(status -> {
                 posts.softDeleteAllByUser(user);

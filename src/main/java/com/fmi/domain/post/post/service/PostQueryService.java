@@ -99,7 +99,7 @@ public class PostQueryService {
         long favoriteCount = postFavoriteService.countByPostAndIsFavoriteTrue(post);
 
         User user = post.getUser();
-        long userPostCount = postRepository.countByUserAndTemporarySaveFalseAndDeletedFalse(user);
+        long userPostCount = postRepository.countByUserAndDeletedFalse(user);
         long chatRoomCount = chatRoomRepository.countChatRoomsWithMessageByPostId(post.getId());
 
         return PostConverter.toGetResponse(

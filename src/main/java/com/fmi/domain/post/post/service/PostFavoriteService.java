@@ -16,7 +16,6 @@ import com.fmi.global.enums.SortType;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,20 +46,19 @@ public class PostFavoriteService {
     @Transactional
     public PostFavoriteResponse addFavorite(Long postId, UserDetails userDetails) {
         User user = userQueryService.findUser(userDetails.getUsername());
-        Post post =
-                postRepository.findById(postId).orElseThrow(() -> new GeneralException(ErrorStatus._POST_NOT_FOUND));
+        // 같은 게시글의 즐겨찾기 요청을 게시글 행 잠금으로 차례로 처리해 즐겨찾기 수가 중복으로 늘지 않게 한다.
+        Post post = postRepository
+                .findActiveByIdForUpdate(postId)
+                .orElseThrow(() -> new GeneralException(ErrorStatus._POST_NOT_FOUND));
         PostFavorite postFavorite =
-                favoriteRepository.findByUserAndPost(user, post).orElse(null);
+                favoriteRepository.findByUserAndPostForUpdate(user, post).orElse(null);
 
         if (Objects.isNull(postFavorite)) {
-            try {
-                favoriteRepository.save(PostFavorite.create(user, post));
-            } catch (DataIntegrityViolationException exception) {
-                postFavorite = favoriteRepository.findByUserAndPost(user, post).orElseThrow();
-                postFavorite.activate();
-            }
-        } else {
+            favoriteRepository.save(PostFavorite.create(user, post));
+            postRepository.increaseFavoriteCount(post.getId());
+        } else if (!postFavorite.isFavorite()) {
             postFavorite.activate();
+            postRepository.increaseFavoriteCount(post.getId());
         }
 
         return new PostFavoriteResponse(post.getId(), true);
@@ -69,14 +67,18 @@ public class PostFavoriteService {
     @Transactional
     public PostFavoriteResponse deleteFavorite(Long postId, UserDetails userDetails) {
         User user = userQueryService.findUser(userDetails.getUsername());
-        Post post =
-                postRepository.findById(postId).orElseThrow(() -> new GeneralException(ErrorStatus._POST_NOT_FOUND));
+        Post post = postRepository
+                .findActiveByIdForUpdate(postId)
+                .orElseThrow(() -> new GeneralException(ErrorStatus._POST_NOT_FOUND));
 
         PostFavorite postFavorite = favoriteRepository
-                .findByUserAndPost(user, post)
+                .findByUserAndPostForUpdate(user, post)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._POST_FAVORITE_NOT_FOUND));
 
-        postFavorite.deactivate();
+        if (postFavorite.isFavorite()) {
+            postFavorite.deactivate();
+            postRepository.decreaseFavoriteCount(post.getId());
+        }
 
         return new PostFavoriteResponse(post.getId(), false);
     }

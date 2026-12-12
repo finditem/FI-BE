@@ -15,7 +15,7 @@ HTTP API의 Controller 구성과 분리 시점을 정할 때 적용합니다. Se
 
 분리할 API 묶음이 다음 두 조건을 모두 만족하면 별도 Controller로 분리합니다.
 
-1. 임시저장, 번역, 통계처럼 독립적인 호출 목적과 기능 이름을 가집니다.
+1. 번역, 통계처럼 독립적인 호출 목적과 기능 이름을 가집니다.
 2. 함께 두어서 다음 중 하나의 문제가 실제로 발생합니다.
    - 기능별로 사용하는 Service와 요청, 응답 타입이 갈려 무관한 API를 함께 확인해야 합니다.
    - 서로 다른 기능의 API 추가와 계약 변경이 반복적으로 같은 클래스에 집중됩니다.
@@ -37,14 +37,13 @@ HTTP API의 Controller 구성과 분리 시점을 정할 때 적용합니다. Se
 | Controller | API 기능 | 호출 대상 |
 | --- | --- | --- |
 | `PostController` | 일반 게시글 생성, 수정, 삭제, 상태와 반경 변경, 상세, 목록, 검색, 공유와 유사 글 조회 | `PostService`, `PostQueryService`, `PostDetailService` |
-| `TemporaryPostController` | 임시저장 생성, 조회와 삭제 | `TemporaryPostService` |
 | `PostTranslationController` | 게시글 번역 요청 | `PostTranslationService` |
 | `PostStatisticsController` | 게시글 통계 조회 | `PostStatisticsService` |
 | `PostFavoriteController` | 찜 등록, 취소와 내 찜 목록 | 찜 기능의 변경 및 조회 Service |
 
 인기 선정이 일반 목록의 내부 처리이면 `HotPostController`를 만들지 않습니다. 독립적인 인기 목록 API 하나는 `PostController`에 둘 수 있고, 인기 API 묶음이 분리 조건을 만족하면 `HotPostController`를 검토합니다. 이미지가 게시글 생성과 수정의 일부이면 `PostImageController`를 만들지 않습니다.
 
-현재 [PostController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostController.java)는 일반 게시글 API를, [TemporaryPostController](../../src/main/java/com/fmi/domain/post/post/web/controller/TemporaryPostController.java)와 [PostTranslationController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostTranslationController.java)는 임시저장과 번역 API를 담당합니다. [PostStatisticsController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostStatisticsController.java)는 통계 API를 담당합니다. [PostFavoriteController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostFavoriteController.java)는 찜 등록, 취소와 목록 조회에 `PostFavoriteService`를 사용합니다.
+현재 [PostController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostController.java)는 일반 게시글 API를, [PostTranslationController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostTranslationController.java)는 번역 API를 담당합니다. [PostStatisticsController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostStatisticsController.java)는 통계 API를 담당합니다. [PostFavoriteController](../../src/main/java/com/fmi/domain/post/post/web/controller/PostFavoriteController.java)는 찜 등록, 취소와 목록 조회에 `PostFavoriteService`를 사용합니다.
 
 ## 다른 업무의 적용 예시
 

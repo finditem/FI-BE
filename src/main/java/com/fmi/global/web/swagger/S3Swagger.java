@@ -8,10 +8,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
-@Tag(name = "S3", description = "S3 테스트용 API")
+@Tag(name = "S3", description = "관리자 전용 이미지 업로드와 삭제 API")
 public interface S3Swagger {
 
-    @Operation(summary = "S3 이미지 업로드", description = "여러 장의 이미지를 S3에 업로드하고 URL을 반환합니다.")
+    @Operation(summary = "S3 이미지 업로드(관리자)", description = "여러 장의 이미지를 S3에 업로드하고 URL을 반환합니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "이미지 업로드 성공"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -27,7 +27,7 @@ public interface S3Swagger {
     })
     ApiResponse<List<String>> s3Upload(List<MultipartFile> multipartFile);
 
-    @Operation(summary = "S3 이미지 삭제", description = "S3에 저장된 이미지를 삭제합니다.")
+    @Operation(summary = "S3 이미지 삭제(관리자)", description = "S3에 저장된 이미지를 삭제합니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "이미지 삭제 성공"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(

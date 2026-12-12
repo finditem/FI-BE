@@ -15,7 +15,7 @@ public interface PostContentPolicyRepository extends org.springframework.data.re
             SELECT p.* FROM post p
             INNER JOIN users u ON p.user_id = u.id
             WHERE u.content_policy_agreed = true AND u.deleted = false
-              AND p.temporary_save = false AND p.deleted = false
+              AND p.deleted = false
               AND (:category IS NULL OR p.category = :category)
               AND (:postStatus IS NULL OR p.item_status = :postStatus)
               AND (:keyword IS NULL OR p.title LIKE CONCAT('%', :keyword, '%') OR p.content LIKE CONCAT('%', :keyword, '%'))
@@ -39,7 +39,7 @@ public interface PostContentPolicyRepository extends org.springframework.data.re
             SELECT p.* FROM post p
             INNER JOIN users u ON p.user_id = u.id
             WHERE u.content_policy_agreed = true AND u.deleted = false
-              AND p.temporary_save = false AND p.deleted = false
+              AND p.deleted = false
               AND (:category IS NULL OR p.category = :category)
               AND (:postStatus IS NULL OR p.item_status = :postStatus)
               AND (:keyword IS NULL OR p.title LIKE CONCAT('%', :keyword, '%') OR p.content LIKE CONCAT('%', :keyword, '%'))
@@ -63,7 +63,7 @@ public interface PostContentPolicyRepository extends org.springframework.data.re
             SELECT p.* FROM post p
             INNER JOIN users u ON p.user_id = u.id
             WHERE u.content_policy_agreed = true AND u.deleted = false
-              AND p.temporary_save = false AND p.deleted = false
+              AND p.deleted = false
               AND (:category IS NULL OR p.category = :category)
               AND (:postStatus IS NULL OR p.item_status = :postStatus)
               AND (:keyword IS NULL OR p.title LIKE CONCAT('%', :keyword, '%') OR p.content LIKE CONCAT('%', :keyword, '%'))
@@ -89,7 +89,7 @@ public interface PostContentPolicyRepository extends org.springframework.data.re
             INNER JOIN users u ON p.user_id = u.id
             LEFT JOIN post_favorite pf ON pf.post_id = p.id AND pf.is_favorite = true
             WHERE u.content_policy_agreed = true AND u.deleted = false
-              AND p.temporary_save = false AND p.deleted = false
+              AND p.deleted = false
               AND (:category IS NULL OR p.category = :category)
               AND (:postStatus IS NULL OR p.item_status = :postStatus)
               AND (:keyword IS NULL OR p.title LIKE CONCAT('%', :keyword, '%') OR p.content LIKE CONCAT('%', :keyword, '%'))

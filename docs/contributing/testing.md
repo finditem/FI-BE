@@ -21,7 +21,9 @@ Web 테스트는 보안과 쿠키 계약만 검증합니다. DTO 바인딩, Bean
 
 통합 테스트 설정은 `src/test/resources/application-test.yml`에서 관리합니다. 통합 테스트는 `test` 프로필로 실행합니다.
 
-통합 테스트는 빈 MySQL에 Flyway migration을 적용하고 `ddl-auto=validate`로 전체 Entity 매핑을 검증한 뒤 실행합니다. `./gradlew test`에 스키마 정합성 검증을 포함하며, HTTP와 WebSocket 회귀 테스트도 같은 설정을 사용합니다.
+통합 테스트가 상속하는 `IntegrationTestSupport`는 MySQL, Redis, S3 호환 컨테이너를 JVM에서 하나씩만 띄워 공유합니다. Spring context마다 컨테이너를 띄우면 Docker 메모리가 부족해집니다. context 사이의 격리는 MySQL은 context마다 새로 만드는 데이터베이스, Redis는 context마다 다른 DB 번호로 나눕니다.
+
+통합 테스트는 빈 MySQL 데이터베이스에 Flyway migration을 적용하고 `ddl-auto=validate`로 전체 Entity 매핑을 검증한 뒤 실행합니다. `./gradlew test`에 스키마 정합성 검증을 포함하며, HTTP와 WebSocket 회귀 테스트도 같은 설정을 사용합니다.
 
 애플리케이션 설정 항목을 추가하거나 삭제할 때는 `application-local.yml`과 `application-test.yml`을 함께 확인합니다. 포트, 로깅, 데이터베이스 초기화 방식처럼 환경마다 다른 동작이 필요한 값은 테스트 환경에 맞게 설정합니다.
 
@@ -144,7 +146,7 @@ Mock 호출 횟수만으로 DB commit, rollback, JPA flush, QueryDSL 결과나 �
 
 [Entity 생성 절차](../architecture/domain-boundaries.md#생성-검증과-객체-생성)에 따라 검증 책임과 생성 경로를 나눠 확인합니다.
 
-- Validator의 권한, 중복, 상태 등 생성 업무 조건은 단위 테스트로 검증합니다. 허용, 거절과 경계값을 확인하고 일반 게시와 임시저장처럼 조건이 다른 경로를 구분합니다.
+- Validator의 권한, 중복, 상태 등 생성 업무 조건은 단위 테스트로 검증합니다. 허용, 거절과 경계값을 확인하고 생성과 수정처럼 조건이 다른 경로를 구분합니다.
 - Bean Validation을 통과한 입력과 non-null 내부 인자에 대한 중복 검사를 Validator 테스트에 요구하지 않습니다.
 - Converter는 검증된 입력의 필드 매핑과 초기 상태를 확인합니다. Validator의 거절 조건을 Converter나 Entity 생성자 테스트에서 반복하지 않습니다.
 - Service 통합 테스트에서는 검증 실패 시 저장과 외부 효과가 발생하지 않는지 확인합니다. 검증 성공 시 Converter로 생성한 Entity의 저장 결과를 확인합니다.
@@ -214,15 +216,18 @@ PlaceUpsertCommand command = new PlaceUpsertCommand(
 
 // when
 Long placeId = placeService.create(
-        command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", new byte[] {1}));
+        command, new MockMultipartFile("thumbnail", "thumbnail.png", "image/png", PNG_IMAGE));
 
 // then
 Place place = placeRepository.findById(placeId).orElseThrow();
-assertThat(place.getThumbnailUrl()).isEqualTo("https://storage.test/thumbnail.png");
+String thumbnailUrl = place.getThumbnailUrl();
+String thumbnailKey = thumbnailUrl.substring(thumbnailUrl.indexOf("/test-bucket/") + "/test-bucket/".length());
+assertThat(s3Client.listObjectsV2(request -> request.bucket("test-bucket").prefix(thumbnailKey)).contents())
+        .hasSize(1);
 assertThat(placeBusinessHourRepository.findAllByPlaceId(placeId)).hasSize(7);
 ```
 
-발췌에서 `schedules` 준비는 생략했습니다. MySQL 저장 결과를 검증하며 S3는 대체하므로 실제 S3 프로토콜은 검증하지 않습니다.
+발췌에서 `schedules` 준비는 생략했습니다. MySQL 저장 결과와 S3 컨테이너에 저장된 객체를 함께 검증합니다.
 
 레거시 사례: [`AuthServiceTest`](../../src/test/java/com/fmi/domain/auth/service/AuthServiceTest.java)는 Repository를 mock으로 대체하므로 DB 저장, 제약과 rollback을 검증하지 않습니다. 새 테스트는 [테스트 범위](#테스트-범위)를 따릅니다.
 

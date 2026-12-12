@@ -2,9 +2,6 @@ package com.fmi.domain.place.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 
 import com.fmi.domain.place.data.PlaceDailySchedule;
 import com.fmi.domain.place.data.PlaceTimeRange;
@@ -15,9 +12,7 @@ import com.fmi.domain.place.exception.PlaceErrorStatus;
 import com.fmi.domain.place.repository.PlaceBusinessHourRepository;
 import com.fmi.domain.place.repository.PlaceFavoriteRepository;
 import com.fmi.domain.place.repository.PlaceRepository;
-import com.fmi.external.storage.S3Service;
 import com.fmi.global.apiPayload.exception.GeneralException;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -53,17 +48,11 @@ class PlaceQueryServiceTest extends IntegrationTestSupport {
     @Autowired
     private PlaceFavoriteRepository placeFavoriteRepository;
 
-    @Autowired
-    private S3Service s3Service;
-
     @BeforeEach
     void setUp() {
         placeFavoriteRepository.deleteAll();
         placeBusinessHourRepository.deleteAll();
         placeRepository.deleteAll();
-        reset(s3Service);
-        when(s3Service.uploadWithThumbnail(anyList()))
-                .thenReturn(List.of(new UploadedImage("original-url", "thumbnail-url")));
     }
 
     @Nested
@@ -97,7 +86,7 @@ class PlaceQueryServiceTest extends IntegrationTestSupport {
                                 LocalDate.of(2026, 9, 1),
                                 LocalDate.of(2026, 9, 9),
                                 schedules),
-                        new MockMultipartFile("thumbnail", "popup.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "popup.png", "image/png", PNG_IMAGE));
 
                 // when & then
                 assertThatThrownBy(() -> placeQueryService.getPlaceSummary(placeId, null))

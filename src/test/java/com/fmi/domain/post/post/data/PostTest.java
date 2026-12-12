@@ -25,12 +25,11 @@ class PostTest {
                 PostType.LOST,
                 Category.WALLET,
                 "지갑을 찾습니다",
-                false,
                 date,
                 Radius.DISTANCE_1000,
                 null);
 
-        post.update("지갑을 찾았습니다", PostStatus.FOUND, date, null, null, null, null, null, null, null);
+        post.update("지갑을 찾았습니다", PostStatus.FOUND, date, null, null, null, null, null, null);
 
         assertThat(post.getPostType()).isEqualTo(PostType.LOST);
         assertThat(post.getPostStatus()).isEqualTo(PostStatus.FOUND);

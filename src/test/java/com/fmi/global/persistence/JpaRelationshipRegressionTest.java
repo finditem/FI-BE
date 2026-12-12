@@ -3,10 +3,6 @@ package com.fmi.global.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -41,7 +37,6 @@ import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
 import com.fmi.external.mail.EmailSender;
-import com.fmi.external.storage.S3Service;
 import com.fmi.support.IntegrationTestSupport;
 import com.fmi.support.SqlCaptureConfiguration;
 import jakarta.persistence.EntityManager;
@@ -79,6 +74,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -106,7 +103,7 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
     EmailSender emailSender;
 
     @Autowired
-    S3Service storage;
+    S3Client s3Client;
 
     @Autowired
     ReportRepository reports;
@@ -321,8 +318,12 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
                     .parent(parent)
                     .content("답글")
                     .build());
-            String url = "https://test.invalid/notice-" + parent.getId();
+            String key = UUID.randomUUID() + ".png";
+            String url = s3Client.utilities()
+                    .getUrl(request -> request.bucket("test-bucket").key(key))
+                    .toString();
             if (withImage) {
+                s3Client.putObject(request -> request.bucket("test-bucket").key(key), RequestBody.fromBytes(PNG_IMAGE));
                 noticeImages.save(NoticeCommentImage.create(url, parent));
             }
             // when
@@ -337,7 +338,10 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
                     .isEqualTo(parent.getId());
             assertThat(noticeImages.findByComment_Id(parent.getId())).isEmpty();
             if (withImage) {
-                verify(storage).delete(List.of(url));
+                assertThat(s3Client.listObjectsV2(
+                                        request -> request.bucket("test-bucket").prefix(key))
+                                .contents())
+                        .isEmpty();
             }
         }
 
@@ -419,9 +423,19 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
                     .user(owner)
                     .content("다른 댓글")
                     .build());
-            String rootUrl = "https://test.invalid/inquiry-root-" + parent.getId();
-            String childUrl = "https://test.invalid/inquiry-child-" + child.getId();
+            String rootKey = UUID.randomUUID() + ".png";
+            String childKey = UUID.randomUUID() + ".png";
+            String rootUrl = s3Client.utilities()
+                    .getUrl(request -> request.bucket("test-bucket").key(rootKey))
+                    .toString();
+            String childUrl = s3Client.utilities()
+                    .getUrl(request -> request.bucket("test-bucket").key(childKey))
+                    .toString();
             if (withImages) {
+                s3Client.putObject(
+                        request -> request.bucket("test-bucket").key(rootKey), RequestBody.fromBytes(PNG_IMAGE));
+                s3Client.putObject(
+                        request -> request.bucket("test-bucket").key(childKey), RequestBody.fromBytes(PNG_IMAGE));
                 inquiryImages.save(InquiryCommentImage.create(rootUrl, parent));
                 inquiryImages.save(InquiryCommentImage.create(childUrl, child));
             }
@@ -437,8 +451,14 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
             assertThat(inquiryImages.findByComment_IdIn(List.of(parent.getId(), child.getId(), grandchild.getId())))
                     .isEmpty();
             if (withImages) {
-                verify(storage)
-                        .delete(argThat(urls -> urls.size() == 2 && urls.containsAll(List.of(rootUrl, childUrl))));
+                assertThat(s3Client.listObjectsV2(
+                                        request -> request.bucket("test-bucket").prefix(rootKey))
+                                .contents())
+                        .isEmpty();
+                assertThat(s3Client.listObjectsV2(
+                                        request -> request.bucket("test-bucket").prefix(childKey))
+                                .contents())
+                        .isEmpty();
             }
         }
     }
@@ -526,11 +546,10 @@ class JpaRelationshipRegressionTest extends IntegrationTestSupport {
             message.addImage(MessageImage.builder()
                     .imageUrl("https://test.invalid/image.png")
                     .build());
-            when(storage.upload(anyList())).thenReturn(List.of("https://test.invalid/upload.png"));
             // when
             messages.save(message);
             mvc.perform(multipart("/chats/{id}/images", room.getId())
-                            .file(new MockMultipartFile("images", "image.png", "image/png", new byte[] {1}))
+                            .file(new MockMultipartFile("images", "image.png", "image/png", PNG_IMAGE))
                             .with(user(email)))
                     .andExpect(status().isOk());
             // then

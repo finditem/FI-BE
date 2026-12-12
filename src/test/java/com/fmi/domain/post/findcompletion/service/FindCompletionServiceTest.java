@@ -109,7 +109,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "검은색 지갑입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -164,7 +163,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "검은색 휴대폰입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -230,7 +228,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "갈색 가방입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -286,7 +283,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "파란 우산입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -339,7 +335,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.FOUND,
                         Category.ELECTRONICS,
                         "검은색 지갑입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -399,7 +394,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "자동차 열쇠입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -468,7 +462,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "흰색 이어폰입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -521,7 +514,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "흰색 이어폰입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));
@@ -584,7 +576,6 @@ class FindCompletionServiceTest extends IntegrationTestSupport {
                         PostType.LOST,
                         Category.ELECTRONICS,
                         "흰색 휴대폰입니다.",
-                        false,
                         LocalDateTime.of(2026, 9, 10, 10, 0),
                         Radius.DISTANCE_1000,
                         author));

@@ -1,9 +1,6 @@
 package com.fmi.domain.place.web.controller;
 
 import static org.hamcrest.Matchers.nullValue;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,8 +16,6 @@ import com.fmi.domain.place.repository.PlaceBusinessHourRepository;
 import com.fmi.domain.place.repository.PlaceFavoriteRepository;
 import com.fmi.domain.place.repository.PlaceRepository;
 import com.fmi.domain.place.service.PlaceService;
-import com.fmi.external.storage.S3Service;
-import com.fmi.global.dto.UploadedImage;
 import com.fmi.support.IntegrationTestSupport;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -56,17 +51,11 @@ class PlaceControllerTest extends IntegrationTestSupport {
     @Autowired
     private PlaceFavoriteRepository placeFavoriteRepository;
 
-    @Autowired
-    private S3Service s3Service;
-
     @BeforeEach
     void setUp() {
         placeFavoriteRepository.deleteAll();
         placeBusinessHourRepository.deleteAll();
         placeRepository.deleteAll();
-        reset(s3Service);
-        when(s3Service.uploadWithThumbnail(anyList()))
-                .thenReturn(List.of(new UploadedImage("original-url", "thumbnail-url")));
     }
 
     @Nested
@@ -99,7 +88,7 @@ class PlaceControllerTest extends IntegrationTestSupport {
                                 null,
                                 null,
                                 schedules),
-                        new MockMultipartFile("thumbnail", "closed.png", "image/png", new byte[] {1}));
+                        new MockMultipartFile("thumbnail", "closed.png", "image/png", PNG_IMAGE));
 
                 // when & then
                 mockMvc.perform(get("/places"))

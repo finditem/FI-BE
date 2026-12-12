@@ -282,8 +282,7 @@ class UserStatisticsServiceTest extends IntegrationTestSupport {
             long expectedUsers = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM users WHERE role='USER' AND deleted_at IS NULL AND privacy_policy_agreed=TRUE AND terms_of_service_agreed=TRUE",
                     Long.class);
-            long expectedPosts = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM post WHERE is_deleted=FALSE AND temporary_save=FALSE", Long.class);
+            long expectedPosts = jdbc.queryForObject("SELECT COUNT(*) FROM post WHERE is_deleted=FALSE", Long.class);
             String script = Files.readString(Path.of("scripts/initialize-statistics.sql"));
             String procedure = script.substring(script.indexOf("CREATE PROCEDURE"), script.indexOf("END$$") + 3);
             jdbc.execute("DROP PROCEDURE IF EXISTS initialize_statistics");
@@ -378,7 +377,6 @@ class UserStatisticsServiceTest extends IntegrationTestSupport {
                     PostType.LOST,
                     Category.ETC,
                     "내용",
-                    false,
                     LocalDateTime.of(2026, 9, 10, 10, 0),
                     Radius.DISTANCE_1000,
                     user);
