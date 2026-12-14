@@ -95,6 +95,7 @@ cors:
     - "https://finditem-release.vercel.app"
     - "https://release.finditem.kr"
     - "https://beta.finditem.kr"
+    - "https://m.finditem.kr"
 
 jwt:
   secret: ${JWT_SECRET}
