@@ -15,6 +15,7 @@ import com.fmi.domain.auth.security.cookie.AuthCookieResolver;
 import com.fmi.domain.auth.service.AuthService;
 import com.fmi.domain.auth.service.TokenService;
 import com.fmi.domain.auth.service.result.AuthenticateResult;
+import com.fmi.domain.auth.service.result.RefreshResult;
 import com.fmi.domain.auth.web.dto.request.LoginRequest;
 import com.fmi.domain.auth.web.dto.response.LoginResponse;
 import com.fmi.domain.user.user.data.User;
@@ -143,8 +144,9 @@ class AuthControllerTest {
 
                 when(authCookieResolver.findRefreshToken(request)).thenReturn(Optional.of(oldRefreshToken));
                 when(tokenService.refresh(oldRefreshToken))
-                        .thenReturn(
-                                new IssuedTokens(newAccessToken, accessExpiration, newRefreshToken, refreshExpiration));
+                        .thenReturn(new RefreshResult(
+                                new IssuedTokens(newAccessToken, accessExpiration, newRefreshToken, refreshExpiration),
+                                true));
                 when(authCookieFactory.createAccessCookie(request, newAccessToken, accessExpiration))
                         .thenReturn(accessCookie(newAccessToken));
                 when(authCookieFactory.createRefreshCookie(request, newRefreshToken, refreshExpiration))
@@ -158,7 +160,7 @@ class AuthControllerTest {
                 assertThat(response.getStatusCode().value()).isEqualTo(200);
                 assertThat(response.getHeaders().get("Set-Cookie"))
                         .containsExactly("access_token=" + newAccessToken, "refresh_token=" + newRefreshToken);
-                assertThat(response.getBody().getResult()).isEqualTo(new LoginResponse(null, false, true));
+                assertThat(response.getBody().getResult()).isEqualTo(new LoginResponse(null, true, true));
             }
         }
     }

@@ -16,6 +16,8 @@ public enum ErrorStatus implements BaseErrorCode {
     _FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON403", "금지된 요청입니다."),
 
     // 인증/회원 관련
+    _TEMPORARY_LOGIN_RESTRICTED(
+            HttpStatus.FORBIDDEN, "AUTH403-TEMPORARY_LOGIN_RESTRICTED", "임시 비밀번호로 로그인한 상태에서는 비밀번호를 변경한 뒤 이용할 수 있습니다."),
     _INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "AUTH401-INVALID_CREDENTIALS", "이메일 또는 비밀번호가 올바르지 않습니다."),
     _EMAIL_DUPLICATED(HttpStatus.CONFLICT, "AUTH409-EMAIL_DUPLICATED", "이미 사용 중인 이메일입니다."),
     _EMAIL_INVALID_FORMAT(HttpStatus.BAD_REQUEST, "AUTH400-EMAIL_INVALID", "올바른 이메일 형식이 아닙니다."),
@@ -66,6 +68,7 @@ public enum ErrorStatus implements BaseErrorCode {
     _USER_ALREADY_BLOCKED(HttpStatus.CONFLICT, "USER409-ALREADY_BLOCKED", "이미 차단한 사용자입니다."),
     _USER_NOT_BLOCKED(HttpStatus.NOT_FOUND, "USER404-NOT_BLOCKED", "차단되지 않은 사용자입니다."),
     _CURRENT_PASSWORD_INCORRECT(HttpStatus.BAD_REQUEST, "USER400-PASSWORD_INCORRECT", "현재 비밀번호가 일치하지 않습니다."),
+    _PASSWORD_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "USER400-PASSWORD_NOT_VERIFIED", "현재 비밀번호 확인을 먼저 완료해야 합니다."),
     _PASSWORD_CONFIRMATION_MISMATCH(HttpStatus.BAD_REQUEST, "USER400-PASSWORD_MISMATCH", "새 비밀번호와 확인이 일치하지 않습니다."),
     _PHONE_DUPLICATED(HttpStatus.CONFLICT, "USER409-PHONE_DUPLICATED", "이미 사용 중인 전화번호입니다."),
     _PREFERRED_LANGUAGE_REQUIRED(HttpStatus.BAD_REQUEST, "USER400-PREFERRED_LANGUAGE_REQUIRED", "선호 언어는 필수입니다."),

@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtTokenProvider {
 
+    public static final String TEMPORARY_PASSWORD_CLAIM = "isTemporaryPassword";
+
     private final SecretKey secretKey;
     private final String issuer;
     private final long accessTokenValidityMs;
@@ -63,12 +65,13 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    public String createRefreshToken(String subject, String jti) {
+    public String createRefreshToken(String subject, String jti, Map<String, Object> claims) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + refreshTokenValidityMs);
         return Jwts.builder()
                 .setSubject(subject)
                 .setId(jti)
+                .addClaims(claims)
                 .setIssuer(issuer)
                 .setIssuedAt(now)
                 .setExpiration(expiry)
@@ -103,6 +106,10 @@ public class JwtTokenProvider {
 
     public String getJti(String token) {
         return getAllClaims(token).getId();
+    }
+
+    public boolean isTemporaryPassword(String token) {
+        return Boolean.TRUE.equals(getAllClaims(token).get(TEMPORARY_PASSWORD_CLAIM, Boolean.class));
     }
 
     public String getRole(String token) {

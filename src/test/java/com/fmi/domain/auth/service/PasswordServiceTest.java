@@ -11,7 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.fmi.domain.auth.data.IssuedTokens;
 import com.fmi.domain.auth.repository.SocialAccountsRepository;
+import com.fmi.domain.auth.repository.redis.PasswordVerificationStore;
 import com.fmi.domain.auth.security.token.RefreshTokenStore;
 import com.fmi.domain.auth.service.internal.AuthEmailNotifier;
 import com.fmi.domain.auth.service.internal.PasswordGenerator;
@@ -19,10 +21,13 @@ import com.fmi.domain.auth.service.internal.PasswordValidator;
 import com.fmi.domain.auth.web.dto.request.PasswordVerifyRequest;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.repository.UserRepository;
+import com.fmi.global.apiPayload.code.status.ErrorStatus;
+import com.fmi.global.apiPayload.exception.GeneralException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Date;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -55,6 +60,12 @@ class PasswordServiceTest {
     @Mock
     private PasswordGenerator passwordGenerator;
 
+    @Mock
+    private PasswordVerificationStore passwordVerificationStore;
+
+    @Mock
+    private TokenService tokenService;
+
     private final Clock clock = Clock.fixed(Instant.parse("2026-08-23T03:00:00Z"), ZoneOffset.UTC);
     private PasswordValidator passwordValidator;
     private PasswordService passwordService;
@@ -69,6 +80,8 @@ class PasswordServiceTest {
                 passwordValidator,
                 passwordGenerator,
                 refreshTokenStore,
+                passwordVerificationStore,
+                tokenService,
                 authEmailNotifier,
                 clock);
     }
@@ -158,8 +171,8 @@ class PasswordServiceTest {
         class WithTemporaryPassword {
 
             @Test
-            @DisplayName("임시 상태를 지우고 모든 토큰을 폐기한다")
-            void clearsTemporaryStateAndRevokesAllTokens() {
+            @DisplayName("임시 상태를 지우고 모든 토큰을 폐기한 뒤 제한 없는 토큰을 새로 발급한다")
+            void clearsTemporaryStateAndIssuesUnrestrictedTokens() {
                 String email = "member@finditem.kr";
                 User user = User.builder()
                         .email(email)
@@ -167,16 +180,24 @@ class PasswordServiceTest {
                         .originalPassword("original-password-hash")
                         .temporaryPassword("temporary-password-hash")
                         .temporaryPasswordExpiresAt(LocalDateTime.now().plusHours(1))
+                        .temporaryPasswordUsed(true)
                         .build();
+                IssuedTokens issuedTokens = new IssuedTokens("access-token", new Date(), "refresh-token", new Date());
                 when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+                when(passwordVerificationStore.isVerified(email)).thenReturn(true);
                 when(passwordEncoder.encode("NewPassword1!")).thenReturn("new-password-hash");
+                when(tokenService.issue(user, false, null)).thenReturn(issuedTokens);
 
                 // when
-                passwordService.change(email, "NewPassword1!", "NewPassword1!");
+                IssuedTokens actual = passwordService.change(email, "NewPassword1!", "NewPassword1!");
 
-                InOrder order = inOrder(userRepository, refreshTokenStore);
+                InOrder order = inOrder(userRepository, refreshTokenStore, passwordVerificationStore, tokenService);
                 order.verify(userRepository).save(user);
                 order.verify(refreshTokenStore).revokeAllForUser(email);
+                order.verify(passwordVerificationStore).consumeVerification(email);
+                order.verify(tokenService).issue(user, false, null);
+                assertThat(actual).isSameAs(issuedTokens);
+                assertThat(user.isTemporaryPasswordUsed()).isFalse();
                 assertThat(user.getPassword()).isEqualTo("new-password-hash");
                 assertThat(user.getOriginalPassword()).isNull();
                 assertThat(user.getTemporaryPassword()).isNull();
@@ -192,6 +213,7 @@ class PasswordServiceTest {
             String email = "member@finditem.kr";
             User user = User.builder().email(email).build();
             when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+            when(passwordVerificationStore.isVerified(email)).thenReturn(true);
 
             // when & then
             assertThatThrownBy(() -> passwordService.change(email, "NewPassword1!", "DifferentPassword1!"))
@@ -206,7 +228,25 @@ class PasswordServiceTest {
                                             .ErrorStatus
                                             ._PASSWORD_CONFIRMATION_MISMATCH));
             verify(userRepository, never()).save(user);
-            verifyNoInteractions(passwordEncoder, refreshTokenStore);
+            verifyNoInteractions(passwordEncoder, refreshTokenStore, tokenService);
+        }
+
+        @Test
+        @DisplayName("현재 비밀번호 검증을 마치지 않았으면 변경 없이 거절한다")
+        void rejectsChangeWithoutVerification() {
+            // given
+            String email = "member@finditem.kr";
+            User user = User.builder().email(email).password("password-hash").build();
+            when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+            when(passwordVerificationStore.isVerified(email)).thenReturn(false);
+
+            // when & then
+            assertThatThrownBy(() -> passwordService.change(email, "NewPassword1!", "NewPassword1!"))
+                    .isInstanceOfSatisfying(GeneralException.class, exception -> assertThat(exception.getCode())
+                            .isEqualTo(ErrorStatus._PASSWORD_NOT_VERIFIED));
+            verify(userRepository, never()).save(user);
+            verifyNoInteractions(passwordEncoder, refreshTokenStore, tokenService);
+            assertThat(user.getPassword()).isEqualTo("password-hash");
         }
     }
 
@@ -226,8 +266,51 @@ class PasswordServiceTest {
             when(passwordEncoder.matches("original-password", "original-password-hash"))
                     .thenReturn(true);
 
+            // when
+            passwordService.verify(email, request, false);
+
+            // then
+            verify(passwordVerificationStore).markVerified(email);
+        }
+
+        @Test
+        @DisplayName("임시 로그인 상태이면 사용한 임시 비밀번호도 허용한다")
+        void acceptsUsedTemporaryPasswordDuringTemporaryLogin() {
+            // given
+            String email = "member@finditem.kr";
+            User user = usedTemporaryPasswordUser();
+            PasswordVerifyRequest request = new PasswordVerifyRequest();
+            request.setCurrentPassword("temporary-password");
+            when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+            when(passwordEncoder.matches("temporary-password", "original-password-hash"))
+                    .thenReturn(false);
+            when(passwordEncoder.matches("temporary-password", "temporary-password-hash"))
+                    .thenReturn(true);
+
+            // when
+            passwordService.verify(email, request, true);
+
+            // then
+            verify(passwordVerificationStore).markVerified(email);
+        }
+
+        @Test
+        @DisplayName("임시 로그인 상태가 아니면 임시 비밀번호를 거절한다")
+        void rejectsTemporaryPasswordOutsideTemporaryLogin() {
+            // given
+            String email = "member@finditem.kr";
+            User user = usedTemporaryPasswordUser();
+            PasswordVerifyRequest request = new PasswordVerifyRequest();
+            request.setCurrentPassword("temporary-password");
+            when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+            when(passwordEncoder.matches("temporary-password", "original-password-hash"))
+                    .thenReturn(false);
+
             // when & then
-            passwordService.verify(email, request);
+            assertThatThrownBy(() -> passwordService.verify(email, request, false))
+                    .isInstanceOfSatisfying(GeneralException.class, exception -> assertThat(exception.getCode())
+                            .isEqualTo(ErrorStatus._CURRENT_PASSWORD_INCORRECT));
+            verifyNoInteractions(passwordVerificationStore);
         }
 
         @Test
@@ -241,7 +324,7 @@ class PasswordServiceTest {
             when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
 
             // when & then
-            assertThatThrownBy(() -> passwordService.verify(email, request))
+            assertThatThrownBy(() -> passwordService.verify(email, request, true))
                     .isInstanceOfSatisfying(
                             com.fmi.global.apiPayload.exception.GeneralException.class,
                             exception -> assertThat(exception.getCode())
@@ -258,6 +341,16 @@ class PasswordServiceTest {
 
     private com.fmi.domain.auth.data.SocialAccounts mockSocialAccount() {
         return org.mockito.Mockito.mock(com.fmi.domain.auth.data.SocialAccounts.class);
+    }
+
+    private User usedTemporaryPasswordUser() {
+        return User.builder()
+                .password("temporary-password-hash")
+                .originalPassword("original-password-hash")
+                .temporaryPassword("temporary-password-hash")
+                .temporaryPasswordExpiresAt(LocalDateTime.of(2026, 8, 23, 4, 0))
+                .temporaryPasswordUsed(true)
+                .build();
     }
 
     private User expiredTemporaryPasswordUser() {

@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.http.HttpMethod;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,8 +20,15 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    public static final String TEMPORARY_LOGIN_ATTRIBUTE = "temporaryLogin";
+    private static final UrlPathHelper URL_PATH_HELPER = new UrlPathHelper();
+    private static final String AUTH_PATH_PREFIX = "/auth/";
+    private static final String PASSWORD_VERIFY_PATH = "/users/me/password/verify";
+    private static final String PASSWORD_CHANGE_PATH = "/users/me/password";
 
     private final JwtTokenProvider tokenProvider;
     private final UserDetailsService userDetailsService;
@@ -54,6 +62,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         if (StringUtils.hasText(token) && tokenProvider.validateToken(token)) {
+            boolean isTemporaryLogin = tokenProvider.isTemporaryPassword(token);
+            if (isTemporaryLogin && !isAllowedDuringTemporaryLogin(request)) {
+                writeError(response, ErrorStatus._TEMPORARY_LOGIN_RESTRICTED.getReasonHttpStatus());
+                return;
+            }
+            request.setAttribute(TEMPORARY_LOGIN_ATTRIBUTE, isTemporaryLogin);
             try {
                 String username = tokenProvider.getSubject(token);
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
@@ -71,6 +85,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private boolean isAllowedDuringTemporaryLogin(HttpServletRequest request) {
+        String method = request.getMethod();
+        String path = URL_PATH_HELPER.getPathWithinApplication(request);
+        if (HttpMethod.OPTIONS.matches(method) || path.startsWith(AUTH_PATH_PREFIX)) {
+            return true;
+        }
+        if (HttpMethod.POST.matches(method)) {
+            return PASSWORD_VERIFY_PATH.equals(path);
+        }
+        return HttpMethod.PATCH.matches(method) && PASSWORD_CHANGE_PATH.equals(path);
+    }
+
     private void handleAuthenticationException(HttpServletResponse response, UsernameNotFoundException e)
             throws IOException {
         ErrorReasonDTO errorReason;
@@ -85,6 +111,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             errorReason = ErrorStatus._USER_NOT_FOUND.getReasonHttpStatus();
         }
 
+        writeError(response, errorReason);
+    }
+
+    private void writeError(HttpServletResponse response, ErrorReasonDTO errorReason) throws IOException {
         response.setStatus(errorReason.getHttpStatus().value());
         response.setContentType("application/json;charset=UTF-8");
 
