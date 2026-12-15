@@ -3,11 +3,14 @@ package com.fmi.domain.notification.repository;
 import com.fmi.domain.notification.data.Notification;
 import com.fmi.domain.notification.data.enums.NotificationType;
 import com.fmi.domain.user.user.data.User;
+import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -42,8 +45,37 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByUserAndReferenceIdAndType(
             User receiver, Long referenceId, NotificationType notificationType);
 
-    Optional<Notification> findByUserAndReferenceIdAndRoomIdAndType(
-            User receiver, Long referenceId, Long roomId, NotificationType notificationType);
+    // 채팅 알림은 (user_id, room_id, type) UNIQUE 제약으로 채팅방마다 하나만 존재
+    Optional<Notification> findByUserAndRoomIdAndType(User receiver, Long roomId, NotificationType notificationType);
+
+    // upsert 직후 스냅샷과 관계없이 최신 행을 읽도록 잠금 조회 (upsert가 이미 같은 행을 잠그고 있음)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Notification> findForUpdateByUserAndRoomIdAndType(
+            User receiver, Long roomId, NotificationType notificationType);
+
+    // 채팅방 알림이 없을 때만 사용. 동시에 생성해도 UNIQUE 충돌 시 기존 행을 갱신해 하나로 유지
+    // 기존 행 갱신에 쓰면 되돌린 INSERT 시도의 갭 락이 커밋까지 남아 다른 알림 INSERT를 막으므로 갱신 경로에는 쓰지 않음
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+                    INSERT INTO notification
+                        (user_id, type, title, message, reference_type, reference_id, room_id, is_read, created_at)
+                    VALUES
+                        (:userId, :type, :title, :message, :referenceType, :referenceId, :roomId, false, :createdAt)
+                        AS incoming
+                    ON DUPLICATE KEY UPDATE
+                        message = incoming.message,
+                        is_read = false,
+                        created_at = incoming.created_at
+                    """, nativeQuery = true)
+    void upsertChatNotification(
+            @Param("userId") Long userId,
+            @Param("type") String type,
+            @Param("title") String title,
+            @Param("message") String message,
+            @Param("referenceType") String referenceType,
+            @Param("referenceId") Long referenceId,
+            @Param("roomId") Long roomId,
+            @Param("createdAt") LocalDateTime createdAt);
 
     // referenceId 기준 알림 읽음 처리용 (게시글, 문의, 공지 상세 조회)
     List<Notification> findAllByUserAndReferenceIdAndTypeIn(User user, Long referenceId, List<NotificationType> types);

@@ -5,7 +5,6 @@ import com.fmi.domain.chat.room.repository.ChatRoomRepository;
 import com.fmi.domain.notification.data.Notification;
 import com.fmi.domain.notification.data.NotificationSettings;
 import com.fmi.domain.notification.data.enums.NotificationType;
-import com.fmi.domain.notification.data.enums.ReferenceType;
 import com.fmi.domain.notification.repository.NotificationRepository;
 import com.fmi.domain.notification.repository.NotificationSettingsRepository;
 import com.fmi.domain.notification.service.NotificationDeliveryService;
@@ -43,15 +42,7 @@ public class ChatNotificationService {
 
         String title = (type == NotificationType.CHAT_REMINDER) ? "확인하지 않은 채팅이 있어요." : "새로운 채팅이 도착했어요.";
 
-        Optional<Notification> notification =
-                notificationRepository.findByUserAndReferenceIdAndRoomIdAndType(receiver, postId, roomId, type);
-
-        if (notification.isPresent()) {
-            notificationDeliveryService.updateChatNotification(notification.get(), content);
-        } else {
-            notificationDeliveryService.createNotification(
-                    receiver, type, title, content, ReferenceType.CHAT, postId, roomId);
-        }
+        notificationDeliveryService.saveChatNotification(receiver, type, title, content, postId, roomId);
     }
 
     public void markAsReadOnEnter(Long roomId, Long userId) {

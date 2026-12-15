@@ -71,9 +71,10 @@ public class Notification {
         return Boolean.TRUE.equals(isRead);
     }
 
-    public void updateContent(String newMessage) {
+    // 채팅 알림을 새 메시지로 갱신하고 안 읽음으로 되돌림
+    public void updateContent(String newMessage, LocalDateTime updatedAt) {
         this.message = newMessage;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = updatedAt;
         this.isRead = false;
     }
 }
