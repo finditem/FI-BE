@@ -34,10 +34,6 @@ public class AuthConverter {
         return new LoginResponse(userId, isTemporaryPassword);
     }
 
-    public static LoginResponse toLoginResponse(Long userId) {
-        return new LoginResponse(userId, false);
-    }
-
     public static EmailVerifyResponse toEmailVerifyResponse(boolean verified) {
         return new EmailVerifyResponse(verified);
     }

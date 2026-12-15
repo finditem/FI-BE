@@ -53,6 +53,9 @@ public class User {
     @Column(name = "temporary_password_expires_at")
     private LocalDateTime temporaryPasswordExpiresAt; // 임시 비밀번호 만료 시간
 
+    @Column(name = "temporary_password_used", nullable = false)
+    private boolean temporaryPasswordUsed; // 임시 비밀번호로 로그인했는지 여부
+
     @Column(name = "profile_img", length = 1000)
     private String profile_img;
 
@@ -98,6 +101,7 @@ public class User {
         }
         temporaryPassword = encodedPassword;
         temporaryPasswordExpiresAt = expiresAt;
+        temporaryPasswordUsed = false;
         password = encodedPassword;
         updatedAt = now;
     }
@@ -113,6 +117,7 @@ public class User {
         originalPassword = null;
         temporaryPassword = null;
         temporaryPasswordExpiresAt = null;
+        temporaryPasswordUsed = false;
         updatedAt = now;
         return true;
     }
@@ -121,6 +126,14 @@ public class User {
         return temporaryPassword != null
                 && temporaryPasswordExpiresAt != null
                 && now.isBefore(temporaryPasswordExpiresAt);
+    }
+
+    public boolean canLoginWithTemporaryPassword(LocalDateTime now) {
+        return hasActiveTemporaryPassword(now) && !temporaryPasswordUsed;
+    }
+
+    public void markTemporaryPasswordUsed() {
+        temporaryPasswordUsed = true;
     }
 
     public boolean hasExpiredTemporaryPassword(LocalDateTime now) {
@@ -132,6 +145,7 @@ public class User {
         originalPassword = null;
         temporaryPassword = null;
         temporaryPasswordExpiresAt = null;
+        temporaryPasswordUsed = false;
         updatedAt = now;
     }
 

@@ -1,6 +1,8 @@
 package com.fmi.domain.auth.service.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +34,9 @@ class TokenIssuerTest {
     private ArgumentCaptor<Map<String, Object>> claimsCaptor;
 
     @Captor
+    private ArgumentCaptor<Map<String, Object>> refreshClaimsCaptor;
+
+    @Captor
     private ArgumentCaptor<String> jtiCaptor;
 
     private TokenIssuer tokenIssuer;
@@ -54,7 +59,7 @@ class TokenIssuerTest {
         Date refreshExpiration = Date.from(Instant.parse("2026-01-08T00:00:00Z"));
         when(jwtTokenProvider.createAccessToken(eq(user.getEmail()), claimsCaptor.capture()))
                 .thenReturn("access-token");
-        when(jwtTokenProvider.createRefreshToken(eq(user.getEmail()), jtiCaptor.capture()))
+        when(jwtTokenProvider.createRefreshToken(eq(user.getEmail()), jtiCaptor.capture(), anyMap()))
                 .thenReturn("refresh-token");
         when(jwtTokenProvider.getExpiration("access-token")).thenReturn(accessExpiration);
         when(jwtTokenProvider.getExpiration("refresh-token")).thenReturn(refreshExpiration);
@@ -75,5 +80,29 @@ class TokenIssuerTest {
                 .containsEntry("purpose", "access");
         assertThat(jtiCaptor.getValue()).isNotBlank();
         assertThat(issueResult.refreshTokenId()).isEqualTo(jtiCaptor.getValue());
+        assertThat(claimsCaptor.getValue()).doesNotContainKey("isTemporaryPassword");
+    }
+
+    @Test
+    @DisplayName("임시 비밀번호 로그인이면 access token과 refresh token에 임시 로그인 표시를 담는다")
+    void marksTemporaryLoginOnBothTokens() {
+        // given
+        User user = User.builder()
+                .id(1L)
+                .email("member@finditem.kr")
+                .role(Role.USER)
+                .build();
+        when(jwtTokenProvider.createAccessToken(eq(user.getEmail()), claimsCaptor.capture()))
+                .thenReturn("access-token");
+        when(jwtTokenProvider.createRefreshToken(eq(user.getEmail()), anyString(), refreshClaimsCaptor.capture()))
+                .thenReturn("refresh-token");
+        when(jwtTokenProvider.getExpiration(anyString())).thenReturn(new Date());
+
+        // when
+        tokenIssuer.issue(user, true, null);
+
+        // then
+        assertThat(claimsCaptor.getValue()).containsEntry("isTemporaryPassword", true);
+        assertThat(refreshClaimsCaptor.getValue()).containsEntry("isTemporaryPassword", true);
     }
 }

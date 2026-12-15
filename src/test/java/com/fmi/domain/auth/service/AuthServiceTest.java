@@ -353,6 +353,78 @@ class AuthServiceTest {
                                 .isEqualTo(ErrorStatus._INVALID_CREDENTIALS));
             }
         }
+
+        @Nested
+        @DisplayName("유효한 임시 비밀번호를 처음 입력하면")
+        class ContextWithUnusedTemporaryPassword {
+
+            @Test
+            @DisplayName("임시 비밀번호 로그인 결과를 반환하고 사용 표시를 저장한다")
+            void itMarksTemporaryPasswordUsed() {
+                // given
+                String email = "member@finditem.kr";
+                User user = activeTemporaryPasswordUser(false);
+                when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+                when(passwordEncoder.matches("temporary-password", "temporary-password-hash"))
+                        .thenReturn(true);
+
+                // when
+                AuthenticateResult result = authService.authenticate(email, "temporary-password");
+
+                // then
+                assertThat(result.isTemporaryPassword()).isTrue();
+                assertThat(user.isTemporaryPasswordUsed()).isTrue();
+                verify(userRepository).save(user);
+            }
+        }
+
+        @Nested
+        @DisplayName("이미 로그인에 쓴 임시 비밀번호를 다시 입력하면")
+        class ContextWithUsedTemporaryPassword {
+
+            @Test
+            @DisplayName("유효하지 않은 자격 증명 예외를 던진다")
+            void itThrowsInvalidCredentials() {
+                // given
+                String email = "member@finditem.kr";
+                User user = activeTemporaryPasswordUser(true);
+                when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+                when(passwordEncoder.matches("temporary-password", "original-password-hash"))
+                        .thenReturn(false);
+
+                // when & then
+                assertThatThrownBy(() -> authService.authenticate(email, "temporary-password"))
+                        .isInstanceOfSatisfying(GeneralException.class, exception -> assertThat(exception.getCode())
+                                .isEqualTo(ErrorStatus._INVALID_CREDENTIALS));
+                verify(userRepository, never()).save(user);
+            }
+        }
+
+        @Nested
+        @DisplayName("임시 비밀번호 발급 뒤 원래 비밀번호를 입력하면")
+        class ContextWithOriginalPasswordWhileTemporaryActive {
+
+            @Test
+            @DisplayName("일반 인증 결과를 반환하고 임시 비밀번호의 사용 표시를 바꾸지 않는다")
+            void itKeepsTemporaryPasswordUnused() {
+                // given
+                String email = "member@finditem.kr";
+                User user = activeTemporaryPasswordUser(false);
+                when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+                when(passwordEncoder.matches("original-password", "temporary-password-hash"))
+                        .thenReturn(false);
+                when(passwordEncoder.matches("original-password", "original-password-hash"))
+                        .thenReturn(true);
+
+                // when
+                AuthenticateResult result = authService.authenticate(email, "original-password");
+
+                // then
+                assertThat(result.isTemporaryPassword()).isFalse();
+                assertThat(user.isTemporaryPasswordUsed()).isFalse();
+                verify(userRepository, never()).save(user);
+            }
+        }
     }
 
     private SignupRequest signupRequest() {
@@ -374,6 +446,16 @@ class AuthServiceTest {
         request.setPassword("Password1!");
         request.setEmailVerified(true);
         return request;
+    }
+
+    private User activeTemporaryPasswordUser(boolean used) {
+        return User.builder()
+                .password("temporary-password-hash")
+                .originalPassword("original-password-hash")
+                .temporaryPassword("temporary-password-hash")
+                .temporaryPasswordExpiresAt(LocalDateTime.now(clock).plusMinutes(30))
+                .temporaryPasswordUsed(used)
+                .build();
     }
 
     private User expiredTemporaryPasswordUser() {

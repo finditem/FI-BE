@@ -77,6 +77,65 @@ class UserTest {
     }
 
     @Nested
+    @DisplayName("임시 비밀번호 로그인 사용")
+    class TemporaryPasswordLogin {
+
+        @Test
+        @DisplayName("사용하기 전에는 로그인에 쓸 수 있고 사용한 뒤에는 쓸 수 없다")
+        void allowsLoginOnlyOnce() {
+            // given
+            LocalDateTime issuedAt = LocalDateTime.of(2026, 8, 23, 12, 0);
+            User user = User.builder().password("encoded-original-password").build();
+            user.issueTemporaryPassword("encoded-temporary-password", issuedAt.plusHours(1), issuedAt);
+            assertThat(user.canLoginWithTemporaryPassword(issuedAt)).isTrue();
+
+            // when
+            user.markTemporaryPasswordUsed();
+
+            // then
+            assertThat(user.canLoginWithTemporaryPassword(issuedAt)).isFalse();
+            assertThat(user.hasActiveTemporaryPassword(issuedAt)).isTrue();
+        }
+
+        @Test
+        @DisplayName("임시 비밀번호를 다시 발급하면 사용 표시를 지운다")
+        void reissueClearsUsedMark() {
+            // given
+            LocalDateTime issuedAt = LocalDateTime.of(2026, 8, 23, 12, 0);
+            User user = User.builder().password("encoded-original-password").build();
+            user.issueTemporaryPassword("encoded-temporary-password", issuedAt.plusHours(1), issuedAt);
+            user.markTemporaryPasswordUsed();
+
+            // when
+            user.issueTemporaryPassword("encoded-second-password", issuedAt.plusHours(2), issuedAt.plusHours(1));
+
+            // then
+            assertThat(user.isTemporaryPasswordUsed()).isFalse();
+        }
+
+        @Test
+        @DisplayName("만료 복원과 비밀번호 변경은 사용 표시를 지운다")
+        void restoreAndChangeClearUsedMark() {
+            // given
+            LocalDateTime issuedAt = LocalDateTime.of(2026, 8, 23, 12, 0);
+            User expired = User.builder().password("encoded-original-password").build();
+            expired.issueTemporaryPassword("encoded-temporary-password", issuedAt.plusHours(1), issuedAt);
+            expired.markTemporaryPasswordUsed();
+            User changed = User.builder().password("encoded-original-password").build();
+            changed.issueTemporaryPassword("encoded-temporary-password", issuedAt.plusHours(1), issuedAt);
+            changed.markTemporaryPasswordUsed();
+
+            // when
+            expired.restoreExpiredTemporaryPassword(issuedAt.plusHours(1));
+            changed.changePassword("encoded-new-password", issuedAt.plusMinutes(10));
+
+            // then
+            assertThat(expired.isTemporaryPasswordUsed()).isFalse();
+            assertThat(changed.isTemporaryPasswordUsed()).isFalse();
+        }
+    }
+
+    @Nested
     @DisplayName("임시 비밀번호 상태")
     class TemporaryPasswordStatus {
 

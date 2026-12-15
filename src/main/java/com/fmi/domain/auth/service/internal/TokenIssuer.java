@@ -26,13 +26,15 @@ public class TokenIssuer {
             claims.put("provider", provider.name());
         }
         claims.put("purpose", "access");
+        Map<String, Object> refreshClaims = new HashMap<>();
         if (isTemporaryPassword) {
-            claims.put("isTemporaryPassword", true);
+            claims.put(JwtTokenProvider.TEMPORARY_PASSWORD_CLAIM, true);
+            refreshClaims.put(JwtTokenProvider.TEMPORARY_PASSWORD_CLAIM, true);
         }
 
         String accessToken = jwtTokenProvider.createAccessToken(user.getEmail(), claims);
         String jti = UUID.randomUUID().toString();
-        String refreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), jti);
+        String refreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), jti, refreshClaims);
         Date accessExpiration = jwtTokenProvider.getExpiration(accessToken);
         Date refreshExpiration = jwtTokenProvider.getExpiration(refreshToken);
 

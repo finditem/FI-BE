@@ -32,6 +32,12 @@ public class PasswordValidator {
                 && passwordEncoder.matches(rawPassword, user.getTemporaryPassword());
     }
 
+    public boolean matchesTemporaryPasswordForLogin(User user, String rawPassword) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return user.canLoginWithTemporaryPassword(now)
+                && passwordEncoder.matches(rawPassword, user.getTemporaryPassword());
+    }
+
     public boolean matchesPermanentPassword(User user, String rawPassword) {
         LocalDateTime now = LocalDateTime.now(clock);
 

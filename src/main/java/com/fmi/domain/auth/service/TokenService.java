@@ -6,6 +6,7 @@ import com.fmi.domain.auth.repository.SocialAccountsRepository;
 import com.fmi.domain.auth.security.jwt.JwtTokenProvider;
 import com.fmi.domain.auth.security.token.RefreshTokenStore;
 import com.fmi.domain.auth.service.internal.TokenIssuer;
+import com.fmi.domain.auth.service.result.RefreshResult;
 import com.fmi.domain.auth.service.result.TokenIssueResult;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.repository.UserRepository;
@@ -39,7 +40,7 @@ public class TokenService {
         return issuedTokens;
     }
 
-    public IssuedTokens refresh(String refreshToken) {
+    public RefreshResult refresh(String refreshToken) {
         if (!jwtTokenProvider.validateToken(refreshToken)) {
             throw new GeneralException(ErrorStatus._INVALID_REFRESH_TOKEN);
         }
@@ -58,12 +59,13 @@ public class TokenService {
                 .findByEmail(email)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._INVALID_REFRESH_TOKEN));
 
+        boolean isTemporaryPassword = jwtTokenProvider.isTemporaryPassword(refreshToken);
         refreshTokenStore.revoke(jti);
         Provider provider = socialAccountsRepository
                 .findByUser(user)
                 .map(account -> account.getProvider())
                 .orElse(null);
-        return issue(user, false, provider);
+        return new RefreshResult(issue(user, isTemporaryPassword, provider), isTemporaryPassword);
     }
 
     public void revoke(String refreshToken) {

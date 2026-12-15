@@ -120,14 +120,19 @@ public class AuthService {
                 .build();
     }
 
+    @Transactional
     public AuthenticateResult authenticate(String email, String rawPassword) {
         User user = userRepository
                 .findByEmail(email)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._INVALID_CREDENTIALS));
 
-        boolean isTemporaryPassword = passwordValidator.matchesTemporaryPassword(user, rawPassword);
+        boolean isTemporaryPassword = passwordValidator.matchesTemporaryPasswordForLogin(user, rawPassword);
         if (!isTemporaryPassword && !passwordValidator.matchesPermanentPassword(user, rawPassword)) {
             throw new GeneralException(ErrorStatus._INVALID_CREDENTIALS);
+        }
+        if (isTemporaryPassword) {
+            user.markTemporaryPasswordUsed();
+            userRepository.save(user);
         }
         return new AuthenticateResult(user, isTemporaryPassword);
     }

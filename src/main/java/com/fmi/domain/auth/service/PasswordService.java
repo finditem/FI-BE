@@ -1,6 +1,8 @@
 package com.fmi.domain.auth.service;
 
+import com.fmi.domain.auth.data.IssuedTokens;
 import com.fmi.domain.auth.repository.SocialAccountsRepository;
+import com.fmi.domain.auth.repository.redis.PasswordVerificationStore;
 import com.fmi.domain.auth.security.token.RefreshTokenStore;
 import com.fmi.domain.auth.service.internal.AuthEmailNotifier;
 import com.fmi.domain.auth.service.internal.PasswordGenerator;
@@ -28,22 +30,28 @@ public class PasswordService {
     private final PasswordValidator passwordValidator;
     private final PasswordGenerator passwordGenerator;
     private final RefreshTokenStore refreshTokenStore;
+    private final PasswordVerificationStore passwordVerificationStore;
+    private final TokenService tokenService;
     private final AuthEmailNotifier authEmailNotifier;
     private final Clock clock;
 
-    public void verify(String email, PasswordVerifyRequest request) {
+    public void verify(String email, PasswordVerifyRequest request, boolean isTemporaryLogin) {
         User user =
                 userRepository.findByEmail(email).orElseThrow(() -> new GeneralException(ErrorStatus._USER_NOT_FOUND));
-        boolean matchesPassword = passwordValidator.matchesTemporaryPassword(user, request.getCurrentPassword())
-                || passwordValidator.matchesPermanentPassword(user, request.getCurrentPassword());
+        boolean matchesPassword = passwordValidator.matchesPermanentPassword(user, request.getCurrentPassword())
+                || (isTemporaryLogin && passwordValidator.matchesTemporaryPassword(user, request.getCurrentPassword()));
         if (!matchesPassword) {
             throw new GeneralException(ErrorStatus._CURRENT_PASSWORD_INCORRECT);
         }
+        passwordVerificationStore.markVerified(email);
     }
 
-    public void change(String email, String newPassword, String newPasswordConfirm) {
+    public IssuedTokens change(String email, String newPassword, String newPasswordConfirm) {
         User user =
                 userRepository.findByEmail(email).orElseThrow(() -> new GeneralException(ErrorStatus._USER_NOT_FOUND));
+        if (!passwordVerificationStore.isVerified(email)) {
+            throw new GeneralException(ErrorStatus._PASSWORD_NOT_VERIFIED);
+        }
         passwordValidator.validateConfirmation(newPassword, newPasswordConfirm);
         passwordValidator.validateNewPassword(newPassword);
 
@@ -53,6 +61,8 @@ public class PasswordService {
         userRepository.save(user);
 
         refreshTokenStore.revokeAllForUser(email);
+        passwordVerificationStore.consumeVerification(email);
+        return tokenService.issue(user, false, null);
     }
 
     public void issueTemporaryPassword(String email) {

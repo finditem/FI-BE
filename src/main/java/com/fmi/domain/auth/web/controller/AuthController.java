@@ -6,6 +6,7 @@ import com.fmi.domain.auth.security.cookie.AuthCookieFactory;
 import com.fmi.domain.auth.security.cookie.AuthCookieResolver;
 import com.fmi.domain.auth.service.AuthService;
 import com.fmi.domain.auth.service.TokenService;
+import com.fmi.domain.auth.service.result.RefreshResult;
 import com.fmi.domain.auth.web.dto.request.LoginRequest;
 import com.fmi.domain.auth.web.dto.request.SignupRequest;
 import com.fmi.domain.auth.web.dto.response.LoginResponse;
@@ -68,7 +69,8 @@ public class AuthController implements AuthSwagger {
                 .findRefreshToken(request)
                 .filter(token -> !token.isEmpty())
                 .orElseThrow(() -> new GeneralException(ErrorStatus._REFRESH_TOKEN_NOT_FOUND));
-        IssuedTokens issuedTokens = tokenService.refresh(refreshJwt);
+        RefreshResult refreshResult = tokenService.refresh(refreshJwt);
+        IssuedTokens issuedTokens = refreshResult.issuedTokens();
 
         ResponseCookie accessCookie = authCookieFactory.createAccessCookie(
                 request, issuedTokens.accessToken(), issuedTokens.accessExpiration());
@@ -78,7 +80,7 @@ public class AuthController implements AuthSwagger {
         return ResponseEntity.ok()
                 .header("Set-Cookie", accessCookie.toString())
                 .header("Set-Cookie", refreshCookie.toString())
-                .body(ApiResponse.onSuccess(AuthConverter.toLoginResponse(null)));
+                .body(ApiResponse.onSuccess(AuthConverter.toLoginResponse(null, refreshResult.isTemporaryPassword())));
     }
 
     private ResponseEntity<ApiResponse<LoginResponse>> buildTokenResponse(

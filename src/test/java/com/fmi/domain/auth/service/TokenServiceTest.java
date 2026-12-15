@@ -16,6 +16,7 @@ import com.fmi.domain.auth.repository.SocialAccountsRepository;
 import com.fmi.domain.auth.security.jwt.JwtTokenProvider;
 import com.fmi.domain.auth.security.token.RefreshTokenStore;
 import com.fmi.domain.auth.service.internal.TokenIssuer;
+import com.fmi.domain.auth.service.result.RefreshResult;
 import com.fmi.domain.auth.service.result.TokenIssueResult;
 import com.fmi.domain.user.user.data.User;
 import com.fmi.domain.user.user.data.enums.Role;
@@ -185,7 +186,7 @@ class TokenServiceTest {
                 when(tokenIssuer.issue(user, false, Provider.KAKAO)).thenReturn(issueResult);
 
                 // when
-                IssuedTokens actual = tokenService.refresh(refreshToken);
+                RefreshResult actual = tokenService.refresh(refreshToken);
 
                 // then
                 InOrder refreshStoreOrder = org.mockito.Mockito.inOrder(refreshTokenStore);
@@ -199,7 +200,38 @@ class TokenServiceTest {
                                 REFRESH_TOKEN_HASH,
                                 expected.refreshExpiration().toInstant());
                 verify(tokenIssuer).issue(user, false, Provider.KAKAO);
-                assertThat(actual).isSameAs(expected);
+                assertThat(actual.issuedTokens()).isSameAs(expected);
+                assertThat(actual.isTemporaryPassword()).isFalse();
+            }
+
+            @Test
+            @DisplayName("임시 로그인 refresh token이면 임시 로그인 상태로 새 토큰을 발급한다")
+            void keepsTemporaryLoginState() {
+                // given
+                String refreshToken = "refresh-token";
+                String jti = "refresh-jti";
+                User user = User.builder()
+                        .id(1L)
+                        .email("member@finditem.kr")
+                        .role(Role.USER)
+                        .build();
+                IssuedTokens expected = issuedTokens();
+                when(jwtTokenProvider.validateToken(refreshToken)).thenReturn(true);
+                when(jwtTokenProvider.getSubject(refreshToken)).thenReturn(user.getEmail());
+                when(jwtTokenProvider.getJti(refreshToken)).thenReturn(jti);
+                when(jwtTokenProvider.isTemporaryPassword(refreshToken)).thenReturn(true);
+                when(refreshTokenStore.validate(jti, REFRESH_TOKEN_HASH, user.getEmail()))
+                        .thenReturn(true);
+                when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+                when(socialAccountsRepository.findByUser(user)).thenReturn(Optional.empty());
+                when(tokenIssuer.issue(user, true, null)).thenReturn(new TokenIssueResult(expected, "new-jti"));
+
+                // when
+                RefreshResult actual = tokenService.refresh(refreshToken);
+
+                // then
+                verify(tokenIssuer).issue(user, true, null);
+                assertThat(actual.isTemporaryPassword()).isTrue();
             }
         }
     }
