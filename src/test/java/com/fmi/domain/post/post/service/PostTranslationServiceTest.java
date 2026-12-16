@@ -105,13 +105,14 @@ class PostTranslationServiceTest {
     class GetOrTranslate {
 
         @Test
-        @DisplayName("저장된 번역이 있으면 외부 번역 API를 호출하지 않고 저장된 값을 반환한다")
+        @DisplayName("원문 hash가 같은 저장된 번역이 있으면 외부 번역 API를 호출하지 않고 저장된 값을 반환한다")
         void returnsCachedTranslationWithoutCallingApi() {
+            String currentHash = currentHashOf(post);
             given(postQueryService.findById(POST_ID)).willReturn(post);
             given(userQueryService.findUser(VIEWER_EMAIL)).willReturn(viewerWithLanguage(LanguageCode.EN));
             given(postTranslationRepository.findByPost_IdAndLanguageCode(POST_ID, LanguageCode.EN))
-                    .willReturn(
-                            Optional.of(translationOf(LanguageCode.EN, "Lost my wallet", "Lost near exit 2", "hash")));
+                    .willReturn(Optional.of(
+                            translationOf(LanguageCode.EN, "Lost my wallet", "Lost near exit 2", currentHash)));
 
             PostTranslationResponse response = postTranslationService.getOrTranslate(POST_ID, userDetails);
 
@@ -154,9 +155,10 @@ class PostTranslationServiceTest {
         @Test
         @DisplayName("비로그인 조회자는 기본 언어(KO)로 번역하며 회원 조회를 하지 않는다")
         void usesDefaultLanguageForAnonymousViewer() {
+            String currentHash = currentHashOf(post);
             given(postQueryService.findById(POST_ID)).willReturn(post);
             given(postTranslationRepository.findByPost_IdAndLanguageCode(POST_ID, LanguageCode.KO))
-                    .willReturn(Optional.of(translationOf(LanguageCode.KO, "제목", "본문", "hash")));
+                    .willReturn(Optional.of(translationOf(LanguageCode.KO, "제목", "본문", currentHash)));
 
             PostTranslationResponse response = postTranslationService.getOrTranslate(POST_ID, null);
 
@@ -167,10 +169,11 @@ class PostTranslationServiceTest {
         @Test
         @DisplayName("선호 언어가 설정되지 않은 회원은 기본 언어(KO)로 번역한다")
         void usesDefaultLanguageWhenPreferredLanguageIsNull() {
+            String currentHash = currentHashOf(post);
             given(postQueryService.findById(POST_ID)).willReturn(post);
             given(userQueryService.findUser(VIEWER_EMAIL)).willReturn(viewerWithLanguage(null));
             given(postTranslationRepository.findByPost_IdAndLanguageCode(POST_ID, LanguageCode.KO))
-                    .willReturn(Optional.of(translationOf(LanguageCode.KO, "제목", "본문", "hash")));
+                    .willReturn(Optional.of(translationOf(LanguageCode.KO, "제목", "본문", currentHash)));
 
             PostTranslationResponse response = postTranslationService.getOrTranslate(POST_ID, userDetails);
 
@@ -199,12 +202,17 @@ class PostTranslationServiceTest {
         @Test
         @DisplayName("본문이 실질적으로 바뀌어 해시가 다르면 저장된 번역을 삭제한다")
         void deletesTranslationWithDifferentHash() {
-            PostTranslation stale = translationOf(LanguageCode.EN, "old title", "old content", "outdated-hash");
+            PostTranslation stale = PostTranslation.builder()
+                    .id(10L)
+                    .post(post)
+                    .languageCode(LanguageCode.EN)
+                    .sourceContentHash("outdated-hash")
+                    .build();
             given(postTranslationRepository.findAllByPost_Id(POST_ID)).willReturn(List.of(stale));
 
             postTranslationService.invalidateStaleTranslations(post);
 
-            verify(postTranslationRepository).delete(stale);
+            verify(postTranslationRepository).deleteAllByIdInBatch(List.of(10L));
         }
 
         @Test
@@ -216,7 +224,7 @@ class PostTranslationServiceTest {
 
             postTranslationService.invalidateStaleTranslations(post);
 
-            verify(postTranslationRepository, never()).delete(any());
+            verify(postTranslationRepository, never()).deleteAllByIdInBatch(any());
         }
 
         @Test
@@ -232,21 +240,30 @@ class PostTranslationServiceTest {
 
             postTranslationService.invalidateStaleTranslations(post);
 
-            verify(postTranslationRepository, never()).delete(any());
+            verify(postTranslationRepository, never()).deleteAllByIdInBatch(any());
         }
 
         @Test
         @DisplayName("여러 언어의 번역 중 해시가 다른 것만 삭제한다")
         void deletesOnlyStaleOnes() {
             String currentHash = currentHashOf(post);
-            PostTranslation fresh = translationOf(LanguageCode.EN, "fresh", "fresh", currentHash);
-            PostTranslation stale = translationOf(LanguageCode.KO, "stale", "stale", "outdated-hash");
+            PostTranslation fresh = PostTranslation.builder()
+                    .id(10L)
+                    .post(post)
+                    .languageCode(LanguageCode.EN)
+                    .sourceContentHash(currentHash)
+                    .build();
+            PostTranslation stale = PostTranslation.builder()
+                    .id(11L)
+                    .post(post)
+                    .languageCode(LanguageCode.KO)
+                    .sourceContentHash("outdated-hash")
+                    .build();
             given(postTranslationRepository.findAllByPost_Id(POST_ID)).willReturn(List.of(fresh, stale));
 
             postTranslationService.invalidateStaleTranslations(post);
 
-            verify(postTranslationRepository).delete(stale);
-            verify(postTranslationRepository, never()).delete(fresh);
+            verify(postTranslationRepository).deleteAllByIdInBatch(List.of(11L));
         }
 
         @Test
@@ -256,7 +273,7 @@ class PostTranslationServiceTest {
 
             postTranslationService.invalidateStaleTranslations(post);
 
-            verify(postTranslationRepository, never()).delete(any());
+            verify(postTranslationRepository, never()).deleteAllByIdInBatch(any());
         }
     }
 }

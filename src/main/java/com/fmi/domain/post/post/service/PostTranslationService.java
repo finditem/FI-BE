@@ -12,7 +12,9 @@ import com.fmi.external.translation.client.TranslationClient;
 import com.fmi.external.translation.util.TranslationTextNormalizer;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,15 +30,23 @@ public class PostTranslationService {
     private final TranslationClient translationClient;
     private final UserQueryService userQueryService;
 
-    @Transactional
+    // DeepL 응답을 기다리는 동안 DB 커넥션을 잡지 않도록 transaction을 열지 않는다.
+    // 조회, 삭제와 저장은 각 Repository 호출의 transaction에서 짧게 끝난다.
     public PostTranslationResponse getOrTranslate(Long postId, UserDetails userDetails) {
         LanguageCode targetLanguage = resolveTargetLanguage(userDetails);
         Post post = postQueryService.findById(postId);
+        String sourceContentHash = contentHash(post);
 
-        return postTranslationRepository
-                .findByPost_IdAndLanguageCode(post.getId(), targetLanguage)
-                .map(PostTranslationConverter::translate)
-                .orElseGet(() -> translateAndCache(post, targetLanguage));
+        Optional<PostTranslation> cached =
+                postTranslationRepository.findByPost_IdAndLanguageCode(post.getId(), targetLanguage);
+        if (cached.isPresent() && Objects.equals(cached.get().getSourceContentHash(), sourceContentHash)) {
+            return PostTranslationConverter.translate(cached.get());
+        }
+        // 번역 중 게시글이 수정되면 수정 전 원문의 번역이 저장될 수 있어 원문 hash가 다르면 다시 번역한다.
+        // 다른 요청이 같은 번역을 먼저 지울 수 있으므로 삭제 행 수를 검사하지 않는 일괄 삭제를 사용한다.
+        cached.ifPresent(stale -> postTranslationRepository.deleteAllByIdInBatch(List.of(stale.getId())));
+
+        return translateAndCache(post, targetLanguage, sourceContentHash);
     }
 
     private LanguageCode resolveTargetLanguage(UserDetails userDetails) {
@@ -55,22 +65,36 @@ public class PostTranslationService {
     @Transactional
     public void invalidateStaleTranslations(Post post) {
         String currentHash = contentHash(post);
-        List<PostTranslation> cached = postTranslationRepository.findAllByPost_Id(post.getId());
-        for (PostTranslation translation : cached) {
-            if (!Objects.equals(translation.getSourceContentHash(), currentHash)) {
-                postTranslationRepository.delete(translation);
-            }
+        // 번역 조회 요청이 같은 옛 번역을 먼저 지울 수 있으므로 삭제 행 수를 검사하지 않는 일괄 삭제를 사용한다.
+        List<Long> staleIds = postTranslationRepository.findAllByPost_Id(post.getId()).stream()
+                .filter(translation -> !Objects.equals(translation.getSourceContentHash(), currentHash))
+                .map(PostTranslation::getId)
+                .toList();
+        if (!staleIds.isEmpty()) {
+            postTranslationRepository.deleteAllByIdInBatch(staleIds);
         }
     }
 
-    private PostTranslationResponse translateAndCache(Post post, LanguageCode targetLanguage) {
+    private PostTranslationResponse translateAndCache(
+            Post post, LanguageCode targetLanguage, String sourceContentHash) {
         String translatedTitle = translationClient.translate(post.getTitle(), targetLanguage);
         String translatedContent = translationClient.translate(post.getContent(), targetLanguage);
 
-        PostTranslation saved = postTranslationRepository.save(
-                PostTranslation.create(post, targetLanguage, translatedTitle, translatedContent, contentHash(post)));
+        PostTranslation translation =
+                PostTranslation.create(post, targetLanguage, translatedTitle, translatedContent, sourceContentHash);
+        try {
+            postTranslationRepository.save(translation);
+        } catch (DataIntegrityViolationException e) {
+            // 동시 요청이 같은 번역을 먼저 저장했으면 이 요청의 결과를 그대로 반환한다.
+            // 그 외의 제약 위반(번역문 길이 초과 등)은 그대로 던진다.
+            if (postTranslationRepository
+                    .findByPost_IdAndLanguageCode(post.getId(), targetLanguage)
+                    .isEmpty()) {
+                throw e;
+            }
+        }
 
-        return PostTranslationConverter.translate(saved);
+        return PostTranslationConverter.translate(translation);
     }
 
     private String contentHash(Post post) {
