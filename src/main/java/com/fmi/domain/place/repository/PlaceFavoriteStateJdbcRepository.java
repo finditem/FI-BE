@@ -1,7 +1,9 @@
 package com.fmi.domain.place.repository;
 
 import com.fmi.domain.place.data.FavoritePlaceCandidate;
+import com.fmi.domain.place.data.enums.PlaceType;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -48,18 +50,17 @@ public class PlaceFavoriteStateJdbcRepository implements PlaceFavoriteStateRepos
               AND pf.is_favorite = TRUE
               AND pf.entity_status = 'ACTIVE'
               AND p.entity_status = 'ACTIVE'
-            ORDER BY pf.updated_at DESC
             """;
 
-    private static final String FIND_FAVORITES_AFTER = """
-            SELECT pf.place_id, pf.updated_at
-            FROM place_favorite pf
-            JOIN place p ON p.id = pf.place_id
-            WHERE pf.user_id = ?
-              AND pf.is_favorite = TRUE
-              AND pf.entity_status = 'ACTIVE'
-              AND p.entity_status = 'ACTIVE'
+    private static final String TYPE_CONDITION = """
+              AND p.type = ?
+            """;
+
+    private static final String CURSOR_CONDITION = """
               AND pf.updated_at < ?
+            """;
+
+    private static final String ORDER_BY_UPDATED_AT = """
             ORDER BY pf.updated_at DESC
             """;
 
@@ -76,19 +77,24 @@ public class PlaceFavoriteStateJdbcRepository implements PlaceFavoriteStateRepos
     }
 
     @Override
-    public List<FavoritePlaceCandidate> findFavorites(Long userId, LocalDateTime lastFavoriteUpdatedAt) {
-        if (lastFavoriteUpdatedAt == null) {
-            return jdbcTemplate.query(
-                    FIND_FAVORITES,
-                    (resultSet, rowNumber) -> new FavoritePlaceCandidate(
-                            resultSet.getLong("place_id"), resultSet.getObject("updated_at", LocalDateTime.class)),
-                    userId);
+    public List<FavoritePlaceCandidate> findFavorites(
+            Long userId, PlaceType type, LocalDateTime lastFavoriteUpdatedAt) {
+        StringBuilder sql = new StringBuilder(FIND_FAVORITES);
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(userId);
+        if (type != null) {
+            sql.append(TYPE_CONDITION);
+            parameters.add(type.name());
         }
+        if (lastFavoriteUpdatedAt != null) {
+            sql.append(CURSOR_CONDITION);
+            parameters.add(lastFavoriteUpdatedAt);
+        }
+        sql.append(ORDER_BY_UPDATED_AT);
         return jdbcTemplate.query(
-                FIND_FAVORITES_AFTER,
+                sql.toString(),
                 (resultSet, rowNumber) -> new FavoritePlaceCandidate(
                         resultSet.getLong("place_id"), resultSet.getObject("updated_at", LocalDateTime.class)),
-                userId,
-                lastFavoriteUpdatedAt);
+                parameters.toArray());
     }
 }
