@@ -71,11 +71,11 @@ public class PlaceFavoriteService {
     }
 
     public FavoritePlacePage getFavorites(String userEmail, LocalDateTime lastFavoriteUpdatedAt, int size) {
-        return getFavorites(userEmail, lastFavoriteUpdatedAt, size, LanguageCode.KO);
+        return getFavorites(userEmail, lastFavoriteUpdatedAt, size, null, LanguageCode.KO);
     }
 
     public FavoritePlacePage getFavorites(
-            String userEmail, LocalDateTime lastFavoriteUpdatedAt, int size, LanguageCode language) {
+            String userEmail, LocalDateTime lastFavoriteUpdatedAt, int size, PlaceType type, LanguageCode language) {
         if (size < 1 || size > 20) {
             throw new GeneralException(PlaceErrorStatus.INVALID_REQUEST);
         }
@@ -83,9 +83,9 @@ public class PlaceFavoriteService {
                 .findByEmail(userEmail)
                 .orElseThrow(() -> new GeneralException(ErrorStatus._USER_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now(clock);
-        long totalCount = placeFavoriteRepository.countFavorites(user.getId(), now);
+        long totalCount = placeFavoriteRepository.countFavorites(user.getId(), type, now);
         List<FavoritePlaceCandidate> candidates =
-                placeFavoriteStateRepository.findFavorites(user.getId(), lastFavoriteUpdatedAt);
+                placeFavoriteStateRepository.findFavorites(user.getId(), type, lastFavoriteUpdatedAt);
         if (candidates.isEmpty()) {
             return new FavoritePlacePage(List.of(), totalCount, false, null);
         }

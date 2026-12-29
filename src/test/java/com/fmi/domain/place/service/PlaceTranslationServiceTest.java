@@ -140,7 +140,7 @@ class PlaceTranslationServiceTest extends IntegrationTestSupport {
             PlaceMapSearchResult map = placeMapQueryService.getMapPlaces(
                     37.5421, 127.0549, 6, PlaceType.CAFE, user.getEmail(), LanguageCode.EN);
             FavoritePlacePage englishFavorites =
-                    favoriteService.getFavorites(user.getEmail(), null, 1, LanguageCode.EN);
+                    favoriteService.getFavorites(user.getEmail(), null, 1, null, LanguageCode.EN);
             FavoritePlacePage koreanFavorites = favoriteService.getFavorites(user.getEmail(), null, 1);
             // then
             assertThat(english.name()).isEqualTo("Cafe");

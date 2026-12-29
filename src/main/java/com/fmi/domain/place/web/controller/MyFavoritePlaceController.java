@@ -30,6 +30,7 @@ public class MyFavoritePlaceController implements MyFavoritePlaceSwagger {
                 userDetails.getUsername(),
                 request.getLastFavoriteUpdatedAt(),
                 request.getSize(),
+                null,
                 PlaceLanguageResolver.resolve(request.getLanguage()))));
     }
 }
