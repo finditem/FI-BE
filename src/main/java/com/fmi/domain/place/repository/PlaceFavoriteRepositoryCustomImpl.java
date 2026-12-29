@@ -16,7 +16,7 @@ public class PlaceFavoriteRepositoryCustomImpl implements PlaceFavoriteRepositor
     private final JPAQueryFactory queryFactory;
 
     @Override
-    public long countFavorites(Long userId, LocalDateTime now) {
+    public long countFavorites(Long userId, PlaceType type, LocalDateTime now) {
         return queryFactory
                 .select(placeFavorite.count())
                 .from(placeFavorite)
@@ -30,6 +30,7 @@ public class PlaceFavoriteRepositoryCustomImpl implements PlaceFavoriteRepositor
                         placeFavorite.favorite.isTrue(),
                         placeFavorite.entityStatus.eq(EntityStatus.ACTIVE),
                         place.entityStatus.eq(EntityStatus.ACTIVE),
+                        type == null ? null : place.type.eq(type),
                         place.type.ne(PlaceType.POPUP).or(placeOperationPeriod.closingAt.gt(now)))
                 .fetchOne();
     }

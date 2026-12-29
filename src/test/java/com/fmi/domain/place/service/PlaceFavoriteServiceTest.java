@@ -16,6 +16,7 @@ import com.fmi.domain.place.exception.PlaceErrorStatus;
 import com.fmi.domain.place.repository.PlaceFavoriteRepository;
 import com.fmi.domain.place.repository.PlaceRepository;
 import com.fmi.domain.user.user.data.User;
+import com.fmi.domain.user.user.data.enums.LanguageCode;
 import com.fmi.domain.user.user.data.enums.Role;
 import com.fmi.domain.user.user.repository.UserRepository;
 import com.fmi.global.apiPayload.exception.GeneralException;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -506,6 +508,146 @@ class PlaceFavoriteServiceTest extends IntegrationTestSupport {
                 // then
                 assertThat(page.totalCount()).isEqualTo(expectedCount);
                 assertThat(page.places()).hasSize((int) expectedCount);
+            }
+        }
+
+        @Nested
+        @DisplayName("장소 유형을 지정하면")
+        class ContextWithType {
+
+            private User user;
+            private List<Place> cafes;
+            private Place openPopup;
+
+            @BeforeEach
+            void setUp(TestInfo testInfo) {
+                String testName = testInfo.getTestMethod().orElseThrow().getName();
+                user = userRepository.save(User.builder()
+                        .profile_img("")
+                        .nickname("유형필터" + testName.hashCode())
+                        .email("favorite-type-" + testName + "@test.com")
+                        .password("password")
+                        .role(Role.USER)
+                        .build());
+                cafes = new ArrayList<>();
+                for (int index = 1; index <= 3; index++) {
+                    cafes.add(savePlace("유형 카페 " + index, PlaceType.CAFE, null));
+                }
+                openPopup = savePlace("운영 중 팝업", PlaceType.POPUP, LocalDateTime.of(2026, 9, 20, 22, 0));
+                Place expiredPopup = savePlace("종료된 팝업", PlaceType.POPUP, LocalDateTime.of(2026, 9, 9, 22, 0));
+                // 저장 시각: 카페1 < 운영 팝업 < 카페2 < 종료 팝업 < 카페3
+                List<Place> savedOrder = List.of(cafes.get(0), openPopup, cafes.get(1), expiredPopup, cafes.get(2));
+                LocalDateTime baseUpdatedAt = LocalDateTime.of(2026, 9, 10, 11, 0);
+                for (int index = 0; index < savedOrder.size(); index++) {
+                    Place place = savedOrder.get(index);
+                    placeFavoriteRepository.saveAndFlush(
+                            PlaceFavorite.builder().user(user).place(place).build());
+                    jdbcTemplate.update(
+                            "UPDATE place_favorite SET updated_at = ? WHERE place_id = ?",
+                            baseUpdatedAt.plusMinutes(index),
+                            place.getId());
+                }
+            }
+
+            @Test
+            @DisplayName("다음 페이지까지 해당 유형만 중복과 누락 없이 조회하고 유형별 개수를 반환한다")
+            void itPaginatesOnlyRequestedType() {
+                // when
+                FavoritePlacePage first =
+                        placeFavoriteService.getFavorites(user.getEmail(), null, 2, PlaceType.CAFE, LanguageCode.KO);
+                FavoritePlacePage second = placeFavoriteService.getFavorites(
+                        user.getEmail(), first.nextFavoriteUpdatedAt(), 2, PlaceType.CAFE, LanguageCode.KO);
+
+                // then
+                assertThat(first.places())
+                        .extracting(summary -> summary.placeId())
+                        .containsExactly(cafes.get(2).getId(), cafes.get(1).getId());
+                assertThat(first.totalCount()).isEqualTo(3);
+                assertThat(first.hasNext()).isTrue();
+                assertThat(first.nextFavoriteUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 9, 10, 11, 2));
+                assertThat(second.places())
+                        .extracting(summary -> summary.placeId())
+                        .containsExactly(cafes.get(0).getId());
+                assertThat(second.totalCount()).isEqualTo(3);
+                assertThat(second.hasNext()).isFalse();
+                assertThat(second.nextFavoriteUpdatedAt()).isNull();
+            }
+
+            @Test
+            @DisplayName("팝업 유형에서도 종료된 팝업은 목록과 개수에서 제외한다")
+            void itExcludesExpiredPopup() {
+                // when
+                FavoritePlacePage page =
+                        placeFavoriteService.getFavorites(user.getEmail(), null, 20, PlaceType.POPUP, LanguageCode.KO);
+
+                // then
+                assertThat(page.places())
+                        .extracting(summary -> summary.placeId())
+                        .containsExactly(openPopup.getId());
+                assertThat(page.totalCount()).isEqualTo(1);
+                assertThat(page.hasNext()).isFalse();
+            }
+
+            @Test
+            @DisplayName("저장한 장소가 없는 유형이면 빈 목록과 개수 0을 반환한다")
+            void itReturnsEmptyForTypeWithoutFavorites() {
+                // when
+                FavoritePlacePage page = placeFavoriteService.getFavorites(
+                        user.getEmail(), null, 20, PlaceType.RESTAURANT, LanguageCode.KO);
+
+                // then
+                assertThat(page.places()).isEmpty();
+                assertThat(page.totalCount()).isZero();
+                assertThat(page.hasNext()).isFalse();
+                assertThat(page.nextFavoriteUpdatedAt()).isNull();
+            }
+
+            @Test
+            @DisplayName("유형을 생략하면 전체 유형을 조회한다")
+            void itReturnsAllTypesWithoutType() {
+                // when
+                FavoritePlacePage page =
+                        placeFavoriteService.getFavorites(user.getEmail(), null, 20, null, LanguageCode.KO);
+
+                // then
+                assertThat(page.places())
+                        .extracting(summary -> summary.placeId())
+                        .containsExactly(
+                                cafes.get(2).getId(),
+                                cafes.get(1).getId(),
+                                openPopup.getId(),
+                                cafes.get(0).getId());
+                assertThat(page.totalCount()).isEqualTo(4);
+            }
+
+            private Place savePlace(String name, PlaceType type, LocalDateTime closingAt) {
+                PlaceOperationPeriod operationPeriod = null;
+                if (closingAt != null) {
+                    operationPeriod = PlaceOperationPeriod.builder()
+                            .startDate(LocalDate.of(2026, 9, 1))
+                            .endDate(closingAt.toLocalDate())
+                            .build();
+                    operationPeriod.scheduleClosingAt(closingAt);
+                }
+                Place place = Place.builder()
+                        .name(name)
+                        .address("서울 성동구")
+                        .latitude(37.5421)
+                        .longitude(127.0549)
+                        .station("성수역")
+                        .stationDistanceMeters(100)
+                        .type(type)
+                        .thumbnailUrl("thumbnail-url")
+                        .operationPeriod(operationPeriod)
+                        .build();
+                Arrays.stream(DayOfWeek.values())
+                        .forEach(dayOfWeek -> place.addBusinessHour(PlaceBusinessHour.builder()
+                                .dayOfWeek(dayOfWeek)
+                                .closed(false)
+                                .timeRange(new PlaceTimeRange(
+                                        PlaceBusinessHourType.BUSINESS, LocalTime.of(10, 0), LocalTime.of(22, 0)))
+                                .build()));
+                return placeRepository.save(place);
             }
         }
 

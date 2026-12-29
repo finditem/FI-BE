@@ -90,6 +90,7 @@ cors:
     - "https://finditem.kr"
     - "https://www.finditem.kr"
     - "https://a.finditem.kr"
+    - "https://m.finditem.kr"
 
 jwt:
   secret: ${JWT_SECRET}
